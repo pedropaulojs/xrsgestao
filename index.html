@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="login"><form id="f-login" class="caixa">
+    <h2 id="login-titulo">XRS · Acesso restrito</h2>
+    <label>E-mail<input type="email" name="email" autocomplete="username" required></label>
+    <label>Senha<input type="password" name="p" autocomplete="current-password" minlength="8" required></label>
+    <div id="login-erro"></div>
+    <button class="primario" type="submit">Entrar</button>
+    <div class="login-links">
+      <button type="button" class="mini" id="l-criar">Criar conta</button>
+      <button type="button" class="mini" id="l-esqueci">Esqueci a senha</button>
+    </div>
+  </form></div>
+  <header id="topo" class="oculto">
+    <div class="logo"><span id="logo-nome">XRS</span> <span id="logo-sub">Controle Financeiro</span><span id="logo-ver"> · v17.5</span></div>
+    <nav id="menu">
+      <button data-v="cad" class="on">+ Cadastrar</button>
+      <button data-v="ctrl">Controle Financeiro</button>
+      <button data-v="cred">Credores</button>
+      <button data-v="fat">Faturamento</button>
+      <button data-v="est">Estoque</button>
+      <button data-v="dash">Dashboards</button>
+      <button data-v="plan">Planilha completa</button>
+      <button data-v="dia">Diário</button>
+      <button data-v="opc">Opções</button>
+      <button data-v="cfg">⚙ Configurações</button>
+    </nav>
+    <button id="sair" class="sair">Sair</button>
+  </header>
+  <main id="app" class="oculto">
+    <section id="v-cad" class="view on">
+      <div class="tabs2">
+        <button id="t-fin" class="on">Lançamento financeiro</button>
+        <button id="t-ens">Ensacamento / Estoque de sacos</button>
+      </div>
+
+      <form id="f-fin" class="card grid">
+        <div class="full seg" id="seg-nat">
+          <label><input type="radio" name="natureza" value="Despesa" checked> Despesa</label>
+          <label><input type="radio" name="natureza" value="Receita"> Receita</label>
+        </div>
+        <label>Data<input type="date" name="data" required></label>
+        <label>Valor (R$)<input type="text" inputmode="decimal" name="valor" placeholder="0,00" required></label>
+        <label>Tipo / categoria<select name="tipo" id="sel-tipo" required><option value="">Selecione...</option></select></label>
+        <label>Origem<input name="origem" list="dl-origens"></label>
+        <label>Destino<input name="destino" list="dl-destinos"></label>
+        <label>Finalidade<input name="finalidade" list="dl-fin"></label>
+        <label>Forma de pagamento<select name="forma" id="sel-forma"><option value="">Selecione...</option></select></label>
+        <label><span id="lbl-credor">Credor (este pagamento abate da dívida)</span><select name="credor" id="sel-credor"><option value="">— nenhum —</option></select></label>
+        <label class="w2">Histórico<input name="historico" list="dl-hist"></label>
+        <label>Prazo (dias)<input type="number" name="prazo"></label>
+        <label>Data pagamento / vencimento<input type="date" name="dataPagto"></label>
+        <label>Juros a.m. (%)<input type="text" inputmode="decimal" name="juros"></label>
+        <label>Pago?
+          <select name="pago"><option value="">—</option><option>SIM</option><option>NÃO</option></select></label>
+        <label>Quando pagou<input type="date" name="quando"></label>
+        <label>Valor pago (R$)<input type="text" inputmode="decimal" name="valorPago"></label>
+        <label class="w2">Observações<input name="obs"></label>
+        <label>Observações 2<input name="obs2"></label>
+        <input type="hidden" name="anexos" value="">
+        <div class="anx" id="anx-lanc"></div>
+        <div class="full"><button class="primario" type="submit">Salvar e ver Controle Financeiro</button></div>
+      </form>
+
+      <form id="f-ens" class="card grid" style="display:none">
+        <label>Data<input type="date" name="data" required></label>
+        <label>Equipe<input name="equipe" list="dl-equipes" required></label>
+        <label>Ensacador / descrição<input name="ensacador" list="dl-ensacadores"></label>
+        <label>Localização<input name="localizacao" list="dl-local" required></label>
+        <label>Município<input name="municipio" list="dl-municipios"></label>
+        <label>Sacos ensacados<input type="number" name="sacos" min="0"></label>
+        <label>R$ por saco<input type="text" inputmode="decimal" name="valorSaco"></label>
+        <label>Saída / retirada (sacos)<input type="number" name="saida" min="0"></label>
+        <label>Fardos (qtd)<input type="number" name="fardosQtd" min="0"></label>
+        <label>R$ por fardo/barbante<input type="text" inputmode="decimal" name="fardosValor"></label>
+        <label>Outras despesas (R$)<input type="text" inputmode="decimal" name="outras"></label>
+        <label>Data pagamento<input type="date" name="dataPagto"></label>
+        <label>Modalidade<input name="modalidade" list="dl-modal"></label>
+        <label class="w2">Obs 1<input name="obs1"></label>
+        <label>Obs 2<input name="obs2"></label>
+        <div class="full"><button class="primario" type="submit">Salvar ensacamento</button></div>
+      </form>
+    </section>
+
+    <section id="v-ctrl" class="view">
+      <div class="pagehead">
+        <div><h2>Controle Financeiro</h2><small id="atualizado"></small></div>
+        <div class="acoes">
+          <button id="ctrl-refresh">↻ Atualizar</button>
+          <button id="ctrl-novo" class="primario">+ Novo lançamento</button>
+        </div>
+      </div>
+
+      <div id="ind"></div>
+      <div id="venc"></div>
+
+      <div class="toolbar card">
+        <select id="f-mes"><option value="">Todos os meses</option></select>
+        <select id="f-nat"><option value="">Despesas e receitas</option><option value="Despesa">Só despesas</option><option value="Receita">Só receitas</option></select>
+        <select id="f-cat"><option value="">Todas as categorias</option></select>
+        <select id="f-pago"><option value="">Pago? (todos)</option><option value="SIM">Pagos</option><option value="NAO">Não pagos</option><option value="VAZIO">Sem informação</option></select>
+        <select id="f-ordem"><option value="desc">Mais recentes primeiro</option><option value="asc">Mais antigos primeiro</option></select>
+        <input id="busca-ctrl" class="busca" placeholder="Buscar em qualquer campo...">
+        <button id="limpar-f">Limpar</button>
+        <span class="sep"></span>
+        <label class="chk"><input type="checkbox" id="f-modo"> Mostrar todas as colunas (modo planilha)</label>
+        <button id="ctrl-csv">Baixar .csv</button>
+        <button id="ir-plan">Planilha completa ›</button>
+        <button id="importar">Importar dados da planilha original</button>
+      </div>
+
+      <div class="tabela-wrap"><table id="tb-ctrl"></table></div>
+    </section>
+
+    <section id="v-cred" class="view">
+      <div class="pagehead">
+        <div><h2>Credores</h2><small>quanto você deve a cada um — cada lançamento vinculado abate a dívida</small></div>
+        <div class="acoes"><button id="cred-refresh">↻ Atualizar</button><button id="cred-importar" class="primario">Cadastrar credores da planilha (ORIGEM × VALOR)</button><button id="cred-vincular">Vincular pagamentos de juros antigos</button></div>
+      </div>
+      <div id="cred-cards" class="cards"></div>
+      <div class="tabela-wrap"><table id="tb-cred"></table></div>
+      <p class="nota">Juros = capital × juros a.m. (%) × meses (juros simples). Total devido = capital + juros. Saldo devedor = total devido − pagamentos. Em "Cadastrar", escolha o credor no lançamento: despesa (pagamento, inclusive de juros) abate o total daquele credor; receita (novo empréstimo) aumenta o capital. Lançamentos marcados como NÃO pagos só abatem depois de marcados como pagos. Em "Meses de juros", deixe vazio para contar automaticamente desde a data de início.</p>
+      <div id="cred-extrato"></div>
+
+      <form id="f-cred" class="card grid">
+        <div class="full"><b>Cadastrar / editar credor</b></div>
+        <label class="w2">Credor<input name="credor" required maxlength="60"></label>
+        <label>Tipo<select name="tipo" id="sel-tipo-cred"><option>Pessoa</option><option>Banco</option><option>Fornecedor</option><option>Loja / empresa</option><option>Outro</option></select></label>
+        <label>Dívida inicial (R$)<input type="text" inputmode="decimal" name="valorInicial" placeholder="0,00"></label>
+        <label>Juros ao mês (%)<input type="text" inputmode="decimal" name="jurosAm" placeholder="Ex.: 5"></label>
+        <label>Início dos juros<input type="date" name="inicio"></label>
+        <label>Meses de juros<input type="text" inputmode="decimal" name="meses" placeholder="vazio = automático"></label>
+        <label>Vencimento<input type="date" name="vencimento"></label>
+        <label class="w2">Observações<input name="obs"></label>
+        <div class="full"><button class="primario" type="submit">Salvar credor</button></div>
+      </form>
+    </section>
+
+    <section id="v-fat" class="view">
+      <div class="pagehead">
+        <div><h2>Faturamento</h2><small>notas fiscais de entrada e de saída</small></div>
+        <div class="acoes"><button id="fat-refresh">↻ Atualizar</button><button id="fat-import" class="primario">Importar da planilha</button></div>
+      </div>
+
+      <div class="tabs2" id="fat-tabs"><button data-f="notas" class="on">Notas</button><button data-f="rel">Relatório</button></div>
+
+      <div id="fat-notas">
+      <h3>ENTRADA</h3>
+      <div class="tabela-wrap"><table id="tb-fat-e"></table></div>
+      <form id="f-fat-e" class="card grid">
+        <div class="full"><b class="tit">Cadastrar nota de entrada</b></div>
+        <input type="hidden" name="sentido" value="Entrada">
+        <label>Nº de ordem<input name="ordem" inputmode="numeric" maxlength="10"></label>
+        <label>Data<input type="date" name="data" required></label>
+        <label>Data de liberação<input type="date" name="dataLiberacao"></label>
+        <label>Nº da nota<input name="numero" required maxlength="20"></label>
+        <label>Emissão própria? (S/N)<select name="emissaoPropria"><option value=""></option><option>SIM</option><option>NÃO</option></select></label>
+        <label>Valor da nota (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label>Paga? (S/N)<select name="situacao"><option value=""></option><option>SIM</option><option>NÃO</option></select></label>
+        <label>Data de pagamento<input type="date" name="dataPagto"></label>
+        <label>Produto (qtd/sacos)<input name="qtd" inputmode="decimal"></label>
+        <label>Qtd milho<input name="qtdMilho" inputmode="decimal"></label>
+        <label>Qtd sorgo<input name="qtdSorgo" inputmode="decimal"></label>
+        <label>CPF/CNPJ<input name="doc" maxlength="20"></label>
+        <label>Inscrição estadual (CNPJ)<input name="ie" maxlength="20"></label>
+        <label>Cód. fornecedor<input name="codParte" maxlength="20"></label>
+        <label class="w2">Fornecedor<input name="parte" maxlength="80"></label>
+        <label class="w2">Endereço<input name="endereco" maxlength="120"></label>
+        <label>Município<input name="municipio" maxlength="60"></label>
+        <label>CEP<input name="cep" maxlength="9"></label>
+        <label>Lançado no sistema? (S/N)<select name="lancado"><option value=""></option><option>SIM</option><option>NÃO</option></select></label>
+        <input type="hidden" name="anexos" value="">
+        <div class="anx" id="anx-fat-e"></div>
+        <label class="full" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="auto-e" checked> Ler a nota e cadastrar automaticamente ao anexar</label>
+        <div class="full"><button class="primario" type="submit">Salvar nota de entrada</button></div>
+      </form>
+
+      <h3>SAÍDA</h3>
+      <div class="tabela-wrap"><table id="tb-fat-s"></table></div>
+      <form id="f-fat-s" class="card grid">
+        <div class="full"><b class="tit">Cadastrar nota de saída</b></div>
+        <input type="hidden" name="sentido" value="Saída">
+        <label>Data<input type="date" name="data" required></label>
+        <label>Data de liberação<input type="date" name="dataLiberacao"></label>
+        <label>Código nota<input name="codNota" maxlength="20"></label>
+        <label>Número nota<input name="numero" required maxlength="20"></label>
+        <label>Código cliente<input name="codParte" maxlength="20"></label>
+        <label>Produto<input name="produto" list="dl-fat-prod" maxlength="60"><datalist id="dl-fat-prod"><option value="SILAGEM DE MILHO"><option value="SILAGEM DE SORGO"></datalist></label>
+        <label>Qtd<input name="qtd" inputmode="decimal"></label>
+        <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label>Liquidada? (S/N)<select name="situacao"><option value=""></option><option>SIM</option><option>NÃO</option></select></label>
+        <label>Data de pagamento<input type="date" name="dataPagto"></label>
+        <input type="hidden" name="anexos" value="">
+        <div class="anx" id="anx-fat-s"></div>
+        <label class="full" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="auto-s" checked> Ler a nota e cadastrar automaticamente ao anexar</label>
+        <div class="full"><button class="primario" type="submit">Salvar nota de saída</button></div>
+      </form>
+      </div>
+
+      <div id="fat-relatorio" style="display:none">
+        <div class="card filtros">
+          <label>Período por<select id="rel-ref"><option value="data">Data da nota</option><option value="dataLiberacao">Data de liberação</option><option value="dataPagto">Data de pagamento</option></select></label>
+          <label>De<input type="date" id="rel-de"></label>
+          <label>Até<input type="date" id="rel-ate"></label>
+          <button id="rel-print" class="primario">Imprimir / salvar PDF</button>
+        </div>
+        <div id="rel-corpo" class="card"></div>
+      </div>
+    </section>
+
+    <section id="v-est" class="view">
+      <div class="topo"><h2>Estoque de sacos</h2><small>por local: produzido + ajuste − entregue</small></div>
+      <div id="est-cards" class="cards"></div>
+      <div class="tabela-wrap"><table id="tb-loc"></table></div>
+      <p class="nota">Onde há carregos registrados em "Entregas", vale o total dos carregos; onde não há, valem as retiradas lançadas no ensacamento. O ajuste soma produção que consta só na aba Estoque da planilha.</p>
+
+      <form id="f-loc" class="card grid">
+        <div class="full"><b>Cadastrar / editar local de estoque</b></div>
+        <label class="w2">Localização<input name="localizacao" list="dl-local" required></label>
+        <label>Município<input name="municipio" list="dl-municipios"></label>
+        <label>Responsável<input name="responsavel" list="dl-equipes"></label>
+        <label>Previsto (sacos)<input type="text" inputmode="numeric" name="previsto"></label>
+        <label>Ajuste (sacos, + ou −)<input type="text" inputmode="numeric" name="ajuste"></label>
+        <label>Origem dos sacos<select name="origem"><option value="Produção">Produção própria (ensacamento)</option><option value="Compra">Compra (sacos comprados)</option></select></label>
+        <label class="w2">Observações<input name="obs"></label>
+        <div class="full"><button class="primario" type="submit">Salvar local</button></div>
+      </form>
+
+      <form id="f-ent" class="card grid">
+        <div class="full"><b>Registrar entrega / carregamento</b></div>
+        <label>Data<input type="date" name="data" required></label>
+        <label>Responsável<input name="responsavel" list="dl-equipes" placeholder="Ex.: CARREGO – FERNANDO"></label>
+        <label>Localização (origem)<input name="localizacao" list="dl-local" required></label>
+        <label>Município<input name="municipio" list="dl-municipios"></label>
+        <label>Sacos carregados<input type="number" name="saida" min="1" required></label>
+        <label>Peso da carga (kg)<input type="text" inputmode="decimal" name="pesoCarga"></label>
+        <label class="w2">Destino<input name="destino" list="dl-destent"></label>
+        <label class="w2">Observações<input name="obs"></label>
+        <div class="full"><button class="primario" type="submit">Salvar entrega</button></div>
+      </form>
+      <h3>Entregas (carregos)</h3>
+      <div class="tabela-wrap"><table id="tb-est"></table></div>
+    </section>
+
+    <section id="v-dia" class="view">
+      <div class="topo"><h2>Diário de ações</h2><small>anotações, contatos e providências</small></div>
+      <form id="f-dia" class="card grid">
+        <label>Data<input type="date" name="data" required></label>
+        <label>Quem<input name="quem" list="dl-equipes"></label>
+        <label>Com quem<input name="comQuem"></label>
+        <label class="w2">Ação<input name="acao" required></label>
+        <label>Providenciado?<select name="providenciado"><option value="N">Não</option><option value="S">Sim</option></select></label>
+        <label class="w2">Observações<input name="obs"></label>
+        <div class="full"><button class="primario" type="submit">Salvar anotação</button></div>
+      </form>
+      <div class="barra">
+        <label class="chk"><input type="checkbox" id="dia-pend"> só pendentes</label>
+        <input id="dia-busca" placeholder="Buscar no diário...">
+      </div>
+      <div class="tabela-wrap"><table id="tb-dia"></table></div>
+    </section>
+
+    <section id="v-opc" class="view">
+      <div class="topo"><h2>Opções e cadastros</h2><small>as listas usadas nos formulários</small></div>
+      <div class="card filtros">
+        <label>Lista<select id="o-lista"></select></label>
+        <label>Nova opção<input id="o-novo" placeholder="Digite o texto da opção"></label>
+        <button id="o-add" class="primario">Adicionar</button>
+      </div>
+      <div class="tabela-wrap"><table id="tb-opc"></table></div>
+      <p class="nota">Ao renomear uma opção, o texto também é atualizado nos registros já gravados. Os locais de estoque são cadastrados na tela Estoque.</p>
+      <div class="card filtros">
+        <button id="o-backup">Fazer backup agora (cópia no Drive)</button>
+        <button id="o-reset">Restaurar listas padrão</button>
+      </div>
+    </section>
+
+    <section id="v-cfg" class="view">
+      <div class="topo"><h2>Configurações</h2><small>aparência, acesso, regras de cálculo e dados</small></div>
+      <div class="tabs2" id="cfg-tabs">
+        <button data-c="geral" class="on">Geral</button>
+        <button data-c="acesso">Acesso e usuários</button>
+        <button data-c="cf">Controle financeiro</button>
+        <button data-c="calc">Regras de cálculo</button>
+        <button data-c="dados">Dados e backup</button>
+        <button data-c="log">Atividade</button>
+        <button data-c="sobre">Sobre</button>
+      </div>
+
+      <div class="cpane" id="c-geral">
+        <div class="card grid">
+          <label>Nome do sistema<input id="cfg-nome" maxlength="40"></label>
+          <label>Subtítulo<input id="cfg-sub" maxlength="60"></label>
+          <label>Tema<select id="cfg-tema"><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
+          <label>Avisar vencimentos (dias antes)<input type="number" id="cfg-dias" min="0" max="90"></label>
+          <div class="full"><button class="primario cfg-salvar">Salvar configurações</button></div>
+        </div>
+      </div>
+
+      <div class="cpane" id="c-acesso" style="display:none">
+        <div class="card">
+          <b>Usuários e perfis</b>
+          <p class="nota">As contas são criadas pela própria pessoa em "Criar conta" na tela de entrada (Supabase Auth). Aqui o administrador libera ou bloqueia o acesso e escolhe o perfil.</p>
+          <div class="tabela-wrap" style="margin:8px 0"><table id="tb-users"></table></div>
+          <div class="grid">
+            <label>E-mail do usuário<input id="us-u" type="email" maxlength="120"></label>
+            <label>Perfil<select id="us-perfil">
+              <option value="admin">Administrador (altera tudo)</option>
+              <option value="editor">Editor (lança e edita; não mexe em configurações)</option>
+              <option value="consulta">Somente consulta</option>
+              <option value="pendente">Aguardando liberação</option>
+              <option value="bloqueado">Bloqueado</option></select></label>
+            <div class="full"><button class="primario" id="us-salvar">Salvar perfil</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cpane" id="c-cf" style="display:none">
+        <div class="card">
+          <b>Tipos de lançamento</b>
+          <p class="nota">O tipo define o efeito no saldo: <b>Débito</b> = sai dinheiro (despesa), <b>Crédito</b> = entra dinheiro (receita, em azul) e <b>Neutro</b> = não entra no saldo (ex.: transferência entre contas). Despesa e Receita são fixos.</p>
+          <div class="tabela-wrap" style="margin:8px 0"><table id="tb-tipos"></table></div>
+          <div class="grid">
+            <label>Nome do novo tipo<input id="tp-nome" maxlength="30" placeholder="Ex.: Transferência"></label>
+            <label>Efeito no saldo<select id="tp-efeito"><option value="debito">Débito (sai dinheiro)</option><option value="credito">Crédito (entra dinheiro)</option><option value="neutro">Neutro (fora do saldo)</option></select></label>
+            <div class="full"><button class="primario" id="tp-add">Adicionar tipo</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <b>Categorias e cadastros</b>
+          <p class="nota">Escolha a lista, digite a nova opção e clique em Adicionar: ela já aparece nos formulários. Listas: categorias de despesa e de receita, formas de pagamento, origens, destinos, históricos, finalidades, tipos de credor e outras.</p>
+          <div class="filtros">
+            <label>Lista<select id="cf-lista"></select></label>
+            <label>Nova opção<input id="cf-novo" placeholder="Ex.: SILO – ENERGIA"></label>
+            <button id="cf-add" class="primario">Adicionar</button>
+          </div>
+          <div class="tabela-wrap" style="margin-top:8px;max-height:340px"><table id="tb-cflista"></table></div>
+          <div class="filtros" style="margin-top:8px">
+            <button id="at-cred">Credores ›</button>
+            <button id="at-loc">Locais de estoque ›</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cpane" id="c-calc" style="display:none">
+        <div class="card grid">
+          <label>Prefixo das contas de repasse (cartão "Contribuição")<input id="cfg-prx" maxlength="20"></label>
+          <label>Prefixo das categorias de custo do silo<input id="cfg-psilo" maxlength="20"></label>
+          <p class="nota full">O cartão de repasses soma as despesas cujo destino começa com o prefixo (ex.: XRSZA, XRSME) ou cuja categoria é "Contribuição + prefixo". O custo total por saco soma as categorias que começam com o prefixo do silo.</p>
+          <div class="full"><button class="primario cfg-salvar">Salvar configurações</button></div>
+        </div>
+      </div>
+
+      <div class="cpane" id="c-dados" style="display:none">
+        <div class="card filtros">
+          <button id="d-importar">Importar da planilha original</button>
+          <button id="d-backup">Fazer backup agora</button>
+          <button id="d-reset">Restaurar listas padrão</button>
+          <button id="d-opcoes">Editar opções e cadastros ›</button>
+          <a id="d-banco" target="_blank"><button type="button">Abrir banco no Google Planilhas</button></a>
+        </div>
+        <div class="tabela-wrap"><table id="tb-diag"></table></div>
+      </div>
+
+      <div class="cpane" id="c-log" style="display:none">
+        <div class="barra"><button id="log-ref">↻ Atualizar</button><small class="nota" style="margin:0">Últimas 150 alterações feitas no site.</small></div>
+        <div class="tabela-wrap"><table id="tb-log"></table></div>
+      </div>
+
+      <div class="cpane" id="c-sobre" style="display:none">
+        <div class="card"><div id="sobre"></div></div>
+      </div>
+    </section>
+
+    <section id="v-dash" class="view">
+      <div class="card filtros">
+        <label>Aba do relatório
+          <select id="d-aba"><option value="LANC">Caixa (Controle Financeiro)</option><option value="ENS">Ensacamento (produção e custos)</option><option value="ENT">Entregas / carregos</option></select></label>
+        <label>De<input type="date" id="d-ini"></label>
+        <label>Até<input type="date" id="d-fim"></label>
+        <button id="d-gerar" class="primario">Gerar dashboard</button>
+        <button id="d-pdf">Imprimir / PDF</button>
+      </div>
+      <div id="d-cards" class="cards"></div>
+      <div id="d-graf" class="graficos"></div>
+      <div id="d-pend"></div>
+    </section>
+
+    <section id="v-plan" class="view">
+      <div class="card filtros">
+        <label>Aba
+          <select id="p-aba"><option value="LANC">Lançamentos (Controle Financeiro)</option><option value="ENS">Ensacamento (produção e custos)</option><option value="ENT">Entregas / carregos</option><option value="LOC">Locais de estoque</option><option value="DIA">Diário</option><option value="CRED">Credores</option></select></label>
+        <label>Buscar<input id="p-busca" placeholder="Digite para filtrar"></label>
+        <button id="p-csv" class="primario">Baixar planilha (.csv)</button>
+        <a id="p-sheets" target="_blank"><button type="button">Abrir no Google Sheets</button></a>
+      </div>
+      <div class="tabela-wrap"><table id="tb-plan"></table></div>
+      <div id="p-total" class="rodape"></div>
+    </section>
+  </main>
+  <div id="modal"><div class="caixa"><p id="m-msg"></p><input id="m-in" type="text">
+    <div class="acoes"><button id="m-no">Cancelar</button><button id="m-ok" class="primario">OK</button></div></div></div>
+  <div id="toast"></div>
+  <datalist id="dl-hist"></datalist><datalist id="dl-local"></datalist><datalist id="dl-destent"></datalist><datalist id="dl-origens"></datalist><datalist id="dl-destinos"></datalist>
+  <datalist id="dl-fin"></datalist><datalist id="dl-equipes"></datalist><datalist id="dl-ensacadores"></datalist>
+  <datalist id="dl-municipios"></datalist><datalist id="dl-modal"></datalist>
+  
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
