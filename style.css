@@ -111,3 +111,19 @@ body.escuro .badge{background:#2a3a33;color:var(--t)}body.escuro .badge.ok{backg
 body.escuro .sit.ok{background:#14452a;color:#bff0d2;border-color:#14452a}body.escuro .sit.no{background:#4a3210;color:#ffd9a0;border-color:#4a3210}
 @media print{body.prn-rel header,body.prn-rel .view:not(#v-fat),body.prn-rel #v-fat>.pagehead,body.prn-rel #fat-tabs,body.prn-rel #fat-notas,body.prn-rel #fat-relatorio .filtros{display:none!important}body.prn-rel #v-fat,body.prn-rel #fat-relatorio{display:block!important}body.prn-rel .tabela-wrap{max-height:none;overflow:visible;box-shadow:none}}
 .login-links{display:flex;gap:8px;justify-content:space-between;margin-top:10px}
+
+/* ===== Controle de Faturamento ===== */
+#tb-cfat input{border:0;background:transparent;width:100%;min-width:84px;padding:5px 6px;font:inherit;color:inherit;box-sizing:border-box}
+#tb-cfat td.n input{text-align:right}
+#tb-cfat input:focus{outline:2px solid #1d4ed8;background:rgba(29,78,216,.08)}
+#tb-cfat th.cf-grupo{text-align:center}
+#tb-cfat th.cf-data{text-align:center;min-width:110px}
+#tb-cfat th.cf-data input[type=date]{width:auto;min-width:0;font-size:11px;padding:2px}
+#tb-cfat tr.destaque td{background:#b8cce4;color:#0b1f3a}
+#tb-cfat tr.destaque input{color:#0b1f3a}
+#tb-cfat td.st{text-align:center;opacity:.7;padding:18px}
+@media print{
+  body.imp-cfat #topo, body.imp-cfat .view:not(#v-cfat), body.imp-cfat .no-print{display:none!important}
+  body.imp-cfat #v-cfat{display:block!important}
+  body.imp-cfat #tb-cfat input{border:0}
+}

@@ -177,6 +177,13 @@ create table public.faturamento (
   situacao        text check (situacao in ('SIM','NÃO')),
   data_pagto      date,
   data_liberacao  date,
+  -- notas de saída: sacos entregues / atestados / com incremento de 20% e seus valores
+  qtd_entregues   numeric(14,0) check (qtd_entregues  is null or qtd_entregues  >= 0),
+  valor_entregues numeric(14,2) check (valor_entregues is null or valor_entregues >= 0),
+  qtd_atestados   numeric(14,0) check (qtd_atestados  is null or qtd_atestados  >= 0),
+  valor_atestados numeric(14,2) check (valor_atestados is null or valor_atestados >= 0),
+  qtd_incremento  numeric(14,0) check (qtd_incremento is null or qtd_incremento >= 0),
+  valor_incremento numeric(14,2) check (valor_incremento is null or valor_incremento >= 0),
   check (data_pagto is null or situacao = 'SIM')
 );
 create unique index faturamento_nota_uk

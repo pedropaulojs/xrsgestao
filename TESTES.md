@@ -42,6 +42,26 @@
 33. Anexar arquivo de 9 MB ou `.exe`: recusado.
 34. Anexo antigo do Drive ainda abre.
 
+## Faturamento: colunas novas da saída
+38. Cadastrar nota de saída com sacos entregues 1000, atestados 950 e valores: a coluna "+20%" sugere 1140 (950 × 1,2); alterar para 1150 e salvar mantém 1150.
+39. Deixar atestados vazio e entregues 1000: sugestão 1200. Entregues 1001 e atestados vazio: 1201 (arredondamento matemático).
+40. Valores negativos ou quantidades negativas: recusados.
+41. Editar uma nota de saída antiga (sem as colunas novas): abre, salva e as colunas ficam vazias.
+42. Tabela de saída mostra as 6 colunas novas e o rodapé soma cada uma; o relatório traz o quadro "sacos entregues, atestados e +20%".
+43. Importar `stg_faturamento.csv` (com as 6 colunas novas vazias) e rodar `importar_dados()`: 29 notas, sem erro.
+44. Notas de entrada ignoram essas colunas.
+
+## Controle de Faturamento (aba nova)
+45. Abrir a aba: tabela vazia ("Nenhuma nota cadastrada ainda"), sem dados pré-carregados.
+46. Cadastrar nota (NR NF, cliente, emissão, valor): aparece na tabela; repetir o mesmo NR NF para o mesmo cliente é recusado.
+47. "+ Adicionar data (A LIBERAR)": cria coluna no fim chamada A LIBERAR; escolher a data no cabeçalho troca o título pela data e reordena as colunas por data.
+48. Digitar valor na célula de uma data e dar Enter: salva; apagar o valor remove a liberação. Liberado e Saldo atualizam na hora, junto com rodapé e cartões.
+49. Liberar mais do que o valor da nota: aviso, saldo em vermelho.
+50. Estrela destaca a linha em azul; ✕ exclui a nota (confirma antes); ✕ no cabeçalho remove a coluna e os valores dela.
+51. Busca, ordem, "só com saldo", baixar .csv e imprimir.
+52. "Trazer notas de saída do Faturamento": traz só NR NF, emissão e valor, sem repetir notas já existentes.
+53. Perfil consulta: vê tudo e não consegue alterar nada.
+
 ## Publicação
 35. Deploy no Cloudflare Pages abre em HTTPS e carrega `style.css`, `config.js` e `script.js` sem 404.
 36. Console do navegador sem erros e sem a chave secreta do Supabase em nenhum arquivo (`grep -ri service_role .` deve voltar vazio).

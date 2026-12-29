@@ -24,6 +24,7 @@
       <button data-v="ctrl">Controle Financeiro</button>
       <button data-v="cred">Credores</button>
       <button data-v="fat">Faturamento</button>
+      <button data-v="cfat">Controle de Faturamento</button>
       <button data-v="est">Estoque</button>
       <button data-v="dash">Dashboards</button>
       <button data-v="plan">Planilha completa</button>
@@ -194,6 +195,12 @@
         <label>Produto<input name="produto" list="dl-fat-prod" maxlength="60"><datalist id="dl-fat-prod"><option value="SILAGEM DE MILHO"><option value="SILAGEM DE SORGO"></datalist></label>
         <label>Qtd<input name="qtd" inputmode="decimal"></label>
         <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label>Qtd sacos entregues<input name="qtdEntregues" inputmode="numeric"></label>
+        <label>Valor sacos entregues (R$)<input name="valorEntregues" inputmode="decimal" placeholder="0,00"></label>
+        <label>Qtd sacos atestados<input name="qtdAtestados" inputmode="numeric"></label>
+        <label>Valor sacos atestados (R$)<input name="valorAtestados" inputmode="decimal" placeholder="0,00"></label>
+        <label>Qtd sacos com incremento de 20%<input name="qtdIncremento" inputmode="numeric" title="Calculada: atestados × 1,2 (ou entregues × 1,2 se não houver atestados). Pode ser alterada."></label>
+        <label>Valor sacos com incremento de 20% (R$)<input name="valorIncremento" inputmode="decimal" placeholder="0,00"></label>
         <label>Liquidada? (S/N)<select name="situacao"><option value=""></option><option>SIM</option><option>NÃO</option></select></label>
         <label>Data de pagamento<input type="date" name="dataPagto"></label>
         <input type="hidden" name="anexos" value="">
@@ -212,6 +219,46 @@
         </div>
         <div id="rel-corpo" class="card"></div>
       </div>
+    </section>
+
+    <section id="v-cfat" class="view">
+      <div class="pagehead no-print">
+        <div><h2>Controle de Faturamento</h2><small>notas, valores e datas de liberação</small></div>
+        <div class="acoes">
+          <button id="cf-refresh">↻ Atualizar</button>
+          <button id="cf-add-data" class="primario">+ Adicionar data (A LIBERAR)</button>
+          <button id="cf-trazer">Trazer notas de saída do Faturamento</button>
+          <button id="cf-csv">Baixar .csv</button>
+          <button id="cf-print">Imprimir</button>
+        </div>
+      </div>
+
+      <div id="cf-cards" class="cards no-print"></div>
+
+      <div class="toolbar card no-print">
+        <input id="cf-busca" class="busca" placeholder="Buscar por NR NF, cliente ou observação...">
+        <select id="cf-ordem">
+          <option value="nf">NR NF (crescente)</option>
+          <option value="nfd">NR NF (decrescente)</option>
+          <option value="emi">Emissão (mais antigas)</option>
+          <option value="emid">Emissão (mais recentes)</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="cf-so-saldo"> Só com saldo a liberar</label>
+        <button id="cf-limpar">Limpar</button>
+      </div>
+
+      <div class="tabela-wrap"><table id="tb-cfat"></table></div>
+      <p class="nota no-print">Digite o valor liberado direto na célula da data (Enter ou clicar fora salva). Colunas "A LIBERAR" ainda não têm data: escolha a data no cabeçalho quando souber. "Liberado" é a soma das datas e "Saldo" é o valor da nota menos o liberado. A estrela destaca a linha em azul.</p>
+
+      <form id="f-cfat" class="card grid no-print">
+        <div class="full"><b>Cadastrar nota no controle</b></div>
+        <label>NR NF<input name="nrNf" required maxlength="20"></label>
+        <label>Cliente<input name="cliente" list="dl-cfat-cli" maxlength="80"></label>
+        <label>Emissão<input type="date" name="emissao"></label>
+        <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
+        <label class="w2">Observações<input name="obs" maxlength="120"></label>
+        <div class="full"><button class="primario" type="submit">Salvar nota</button></div>
+      </form>
     </section>
 
     <section id="v-est" class="view">
@@ -407,7 +454,7 @@
   <div id="modal"><div class="caixa"><p id="m-msg"></p><input id="m-in" type="text">
     <div class="acoes"><button id="m-no">Cancelar</button><button id="m-ok" class="primario">OK</button></div></div></div>
   <div id="toast"></div>
-  <datalist id="dl-hist"></datalist><datalist id="dl-local"></datalist><datalist id="dl-destent"></datalist><datalist id="dl-origens"></datalist><datalist id="dl-destinos"></datalist>
+  <datalist id="dl-cfat-cli"></datalist><datalist id="dl-hist"></datalist><datalist id="dl-local"></datalist><datalist id="dl-destent"></datalist><datalist id="dl-origens"></datalist><datalist id="dl-destinos"></datalist>
   <datalist id="dl-fin"></datalist><datalist id="dl-equipes"></datalist><datalist id="dl-ensacadores"></datalist>
   <datalist id="dl-municipios"></datalist><datalist id="dl-modal"></datalist>
   

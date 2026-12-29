@@ -36,9 +36,10 @@ const DB = {
   },
   DATAS: ['data','dataPagto','quando','vencimento','inicio'],
   FAT: {
-    KEYS: ['sentido','ordem','data','numero','emissaoPropria','valor','qtd','qtdMilho','qtdSorgo','doc','ie','codParte','parte','endereco','municipio','cep','lancado','codNota','produto','anexos','situacao','dataPagto','dataLiberacao'],
+    KEYS: ['sentido','ordem','data','numero','emissaoPropria','valor','qtd','qtdMilho','qtdSorgo','doc','ie','codParte','parte','endereco','municipio','cep','lancado','codNota','produto','anexos','situacao','dataPagto','dataLiberacao','qtdEntregues','valorEntregues','qtdAtestados','valorAtestados','qtdIncremento','valorIncremento'],
     TEXTO: ['numero','doc','ie','codParte','cep','codNota','ordem'],
-    SORGO_SE_PROPRIA: 30
+    SORGO_SE_PROPRIA: 30,
+    INCREMENTO: 0.2
   },
   PADRAO: { nome: 'XRS', subtitulo: 'Controle Financeiro', tema: 'claro', prefixoRepasse: 'XRS', prefixoSilo: 'SILO', diasAlerta: 7,
             tipos: [{ nome: 'Despesa', efeito: 'debito', base: true }, { nome: 'Receita', efeito: 'credito', base: true }] },
@@ -649,9 +650,22 @@ function fatPreparar_(o, row, existentes) {
     o.ie = fatTxt_(o.ie); o.parte = fatTxt_(o.parte); o.endereco = fatTxt_(o.endereco); o.municipio = fatTxt_(o.municipio); o.cep = fatTxt_(o.cep);
     if (o.cep && o.cep.replace(/\D/g, '').length !== 8) throw new Error('O CEP tem 8 números.');
     o.codNota = ''; o.produto = '';
+    ['qtdEntregues', 'valorEntregues', 'qtdAtestados', 'valorAtestados', 'qtdIncremento', 'valorIncremento'].forEach(k => { o[k] = ''; });
   } else {
     o.codNota = fatId_(o.codNota); o.produto = fatTxt_(o.produto);
     ['ordem', 'emissaoPropria', 'qtdMilho', 'qtdSorgo', 'doc', 'ie', 'parte', 'endereco', 'municipio', 'cep', 'lancado'].forEach(k => { o[k] = ''; });
+    ['qtdEntregues', 'qtdAtestados', 'qtdIncremento'].forEach(k => {
+      o[k] = fatVazio_(o[k]) ? '' : fatArred_(fatNum_(o[k]));
+      if (o[k] !== '' && o[k] < 0) throw new Error('A quantidade de sacos não pode ser negativa.');
+    });
+    ['valorEntregues', 'valorAtestados', 'valorIncremento'].forEach(k => {
+      o[k] = fatVazio_(o[k]) ? '' : fatNum_(o[k]);
+      if (o[k] !== '' && o[k] < 0) throw new Error('O valor não pode ser negativo.');
+    });
+    if (o.qtdIncremento === '') {
+      const base = (o.qtdAtestados !== '' && o.qtdAtestados > 0) ? o.qtdAtestados : o.qtdEntregues;
+      if (base !== '' && base > 0) o.qtdIncremento = fatArred_(base * (1 + DB.FAT.INCREMENTO));
+    }
   }
   o.anexos = fatAnexos_(o.anexos);
   const dup = (existentes || []).filter(x => x._row !== row && fatChave_(x) === fatChave_(o))[0];
@@ -713,10 +727,92 @@ const URL_ANEXO = {
   }
 };
 
+
+/* ----- controle de faturamento (notas x datas de liberação) ----- */
+ROTAS.getCFat = async () => {
+  const [notas, datas, libs] = await Promise.all([todos_('cf_notas', '*'), todos_('cf_datas', '*', ['ordem', 'id']), todos_('cf_liberacoes', '*', ['nota_id', 'data_id'])]);
+  const lib = {};
+  libs.forEach(l => { (lib[l.nota_id] = lib[l.nota_id] || {})[l.data_id] = Number(l.valor) || 0; });
+  return {
+    notas: notas.map(n => ({ id: n.id, nrNf: n.nr_nf, cliente: n.cliente || '', emissao: n.emissao || '', valor: Number(n.valor) || 0, obs: n.obs || '', destaque: !!n.destaque })),
+    datas: datas.map(d => ({ id: d.id, data: d.data || '', titulo: d.titulo || 'A LIBERAR', ordem: d.ordem || 0 })),
+    lib: lib
+  };
+};
+function cfCampos_(o) {
+  const out = {};
+  if ('nrNf' in o) { out.nr_nf = String(o.nrNf || '').trim(); if (!out.nr_nf) throw new Error('Informe o NR NF.'); }
+  if ('cliente' in o) out.cliente = String(o.cliente || '').trim() || null;
+  if ('emissao' in o) {
+    const d = vazio_(o.emissao) ? null : dataISO_(o.emissao);
+    if (!vazio_(o.emissao) && !d) throw new Error('Data de emissão inválida.');
+    out.emissao = d;
+  }
+  if ('valor' in o) { out.valor = vazio_(o.valor) ? 0 : num_(o.valor); if (out.valor < 0) throw new Error('O valor não pode ser negativo.'); }
+  if ('obs' in o) out.obs = String(o.obs || '').trim() || null;
+  if ('destaque' in o) out.destaque = !!o.destaque;
+  return out;
+}
+ROTAS.salvarCFatNota = async o => {
+  const row = cfCampos_(Object.assign({ nrNf: '', cliente: '', emissao: '', valor: 0, obs: '' }, o));
+  const r = await q_(sb.from('cf_notas').insert(row).select('id').single());
+  return { id: r.id };
+};
+ROTAS.atualizarCFatNota = async (id, campos) => {
+  const r = await q_(sb.from('cf_notas').update(cfCampos_(campos || {})).eq('id', Number(id)).select('id'));
+  if (!r.length) throw new Error('Nota não encontrada. Atualize a tela e tente de novo.');
+  return { ok: true };
+};
+ROTAS.excluirCFatNota = async id => {
+  const r = await q_(sb.from('cf_notas').delete().eq('id', Number(id)).select('id'));
+  if (!r.length) throw new Error('Nota não encontrada (ou sem permissão).');
+  return { ok: true };
+};
+ROTAS.addCFatData = async () => {
+  const ds = await q_(sb.from('cf_datas').select('ordem'));
+  const ordem = ds.reduce((m, x) => Math.max(m, x.ordem || 0), 0) + 1;
+  const r = await q_(sb.from('cf_datas').insert({ titulo: 'A LIBERAR', data: null, ordem: ordem }).select('id').single());
+  return { id: r.id };
+};
+ROTAS.atualizarCFatData = async (id, data) => {
+  const d = vazio_(data) ? null : dataISO_(data);
+  if (!vazio_(data) && !d) throw new Error('Data inválida.');
+  const r = await sb.from('cf_datas').update({ data: d }).eq('id', Number(id)).select('id');
+  if (r.error) throw (r.error.code === '23505' ? new Error('Já existe uma coluna com essa data.') : erroAmigavel_(r.error));
+  if (!r.data.length) throw new Error('Coluna não encontrada. Atualize a tela.');
+  return { ok: true };
+};
+ROTAS.excluirCFatData = async id => {
+  const r = await q_(sb.from('cf_datas').delete().eq('id', Number(id)).select('id'));
+  if (!r.length) throw new Error('Coluna não encontrada (ou sem permissão).');
+  return { ok: true };
+};
+ROTAS.salvarCFatLib = async (notaId, dataId, valor) => {
+  const v = vazio_(valor) ? 0 : num_(valor);
+  if (v < 0) throw new Error('O valor não pode ser negativo.');
+  if (v === 0) await q_(sb.from('cf_liberacoes').delete().eq('nota_id', Number(notaId)).eq('data_id', Number(dataId)));
+  else await q_(sb.from('cf_liberacoes').upsert({ nota_id: Number(notaId), data_id: Number(dataId), valor: v }, { onConflict: 'nota_id,data_id' }));
+  return { ok: true };
+};
+// Traz do Faturamento as notas de SAÍDA que ainda não estão neste controle (só NF, emissão e valor). Só roda quando o usuário pedir.
+ROTAS.importarCFatDasNotas = async () => {
+  const [saidas, ja] = await Promise.all([fatLer_(), q_(sb.from('cf_notas').select('nr_nf'))]);
+  const tem = {}; ja.forEach(x => { tem[norm_(x.nr_nf)] = true; });
+  const novas = [];
+  saidas.filter(x => x.sentido === 'Saída').forEach(x => {
+    const k = norm_(x.numero);
+    if (!k || tem[k]) return;
+    tem[k] = true;
+    novas.push({ nr_nf: String(x.numero), emissao: x.data || null, valor: Number(x.valor) || 0 });
+  });
+  if (novas.length) await q_(sb.from('cf_notas').insert(novas));
+  return novas.length;
+};
+
 /* ----- backup, log, diagnóstico ----- */
 ROTAS.backupAgora = async () => {
   const dump = { geradoEm: new Date().toISOString(), tabelas: {} };
-  for (const t of ['lancamentos', 'ensacamento', 'entregas', 'locais', 'diario', 'credores', 'faturamento', 'listas', 'anexos']) dump.tabelas[t] = await todos_(t, '*');
+  for (const t of ['lancamentos', 'ensacamento', 'entregas', 'locais', 'diario', 'credores', 'faturamento', 'listas', 'anexos', 'cf_notas', 'cf_datas', 'cf_liberacoes']) dump.tabelas[t] = await todos_(t, '*');
   const nome = 'backup-xrs-' + hojeISO_() + '.json';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 1)], { type: 'application/json' }));
@@ -753,7 +849,8 @@ ROTAS.configurarAcesso = async () => ({ ok: true });
 const SESSAO = { email: '', perfil: '', id: '' };
 const ADMIN_ONLY = { removerOpcao: 1, renomearOpcao: 1, resetarListas: 1, salvarConfig: 1, getAcesso: 1, salvarUsuario: 1, removerUsuario: 1, getLog: 1, addTipo: 1, removerTipo: 1, vincularPagamentos: 1 };
 const ESCRITA = { salvarLancamento: 1, salvarEnsacamento: 1, salvarEntrega: 1, salvarLocal: 1, salvarDiario: 1, atualizarLinha: 1, excluirLinha: 1, marcarPago: 1, addOpcao: 1,
-  salvarFat: 1, atualizarFat: 1, excluirFat: 1, fatSituacao: 1, salvarAnexo: 1, salvarCredor: 1 };
+  salvarFat: 1, atualizarFat: 1, excluirFat: 1, fatSituacao: 1, salvarAnexo: 1, salvarCredor: 1,
+  salvarCFatNota: 1, atualizarCFatNota: 1, excluirCFatNota: 1, addCFatData: 1, atualizarCFatData: 1, excluirCFatData: 1, salvarCFatLib: 1, importarCFatDasNotas: 1 };
 async function carregarPerfil() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return null;
@@ -816,6 +913,7 @@ function ir(v) {
   if (v === 'dia') carregarDiario();
   if (v === 'cred') carregarCredores();
   if (v === 'fat') carregarFat();
+  if (v === 'cfat') carregarCFat();
   if (v === 'opc') carregarOpcoes();
   if (v === 'cfg') carregarConfig();
   window.scrollTo(0, 0);
@@ -1901,6 +1999,7 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
     function soma(L, k) { return L.reduce(function (s, x) { return s + (Number(x[k]) || 0); }, 0); }
     function ordenar(L) { return L.slice().sort(function (a, b) { return String(b.data).localeCompare(String(a.data)) || b._row - a._row; }); }
     function num(v) { return v === '' || v == null ? '' : NF(v); }
+    function brlv(v) { return v === '' || v == null ? '' : BRL(v); }
     function desenhar() {
       var E1 = ordenar(DADOS.linhas.filter(function (x) { return x.sentido === 'Entrada'; }));
       var S1 = ordenar(DADOS.linhas.filter(function (x) { return x.sentido === 'Saída'; }));
@@ -1909,10 +2008,10 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
         E1.map(function (x) {
           return '<tr><td>' + E(x.ordem) + '</td><td>' + DBR(x.data) + '</td><td>' + DBR(x.dataLiberacao) + '</td><td><b>' + E(x.numero) + '</b></td><td>' + E(x.emissaoPropria) + '</td><td class="n valor-d">' + BRL(x.valor) + '</td><td>' + selo(x) + '</td><td>' + DBR(x.dataPagto) + '</td><td class="n">' + num(x.qtd) + '</td><td class="n">' + num(x.qtdMilho) + '</td><td class="n">' + num(x.qtdSorgo) + '</td><td>' + E(x.doc) + '</td><td>' + E(x.ie) + '</td><td>' + E(x.codParte) + '</td><td>' + E(x.parte) + '</td><td>' + E(x.endereco) + '</td><td>' + E(x.municipio) + '</td><td>' + E(x.cep) + '</td><td>' + E(x.lancado) + '</td><td style="white-space:nowrap">' + acoes(x) + '</td></tr>';
         }).join('') + '</tbody><tfoot><tr><td colspan="5">' + E1.length + ' nota(s) de entrada</td><td class="n">' + BRL(soma(E1, 'valor')) + '</td><td colspan="2">A pagar: ' + BRL(abertoE) + '</td><td class="n">' + NF(soma(E1, 'qtd')) + '</td><td class="n">' + NF(soma(E1, 'qtdMilho')) + '</td><td class="n">' + NF(soma(E1, 'qtdSorgo')) + '</td><td colspan="9"></td></tr></tfoot>';
-      Q('#tb-fat-s').innerHTML = '<thead><tr><th>DATA</th><th>DATA LIBERAÇÃO</th><th>CÓDIGO NOTA</th><th>NÚMERO NOTA</th><th>CÓDIGO CLIENTE</th><th>PRODUTO</th><th>QTD</th><th>VALOR</th><th>LIQUIDADA?</th><th>DATA DE PAGAMENTO</th><th></th></tr></thead><tbody>' +
+      Q('#tb-fat-s').innerHTML = '<thead><tr><th>DATA</th><th>DATA LIBERAÇÃO</th><th>CÓDIGO NOTA</th><th>NÚMERO NOTA</th><th>CÓDIGO CLIENTE</th><th>PRODUTO</th><th>QTD</th><th>VALOR</th><th>QTD SACOS ENTREGUES</th><th>VALOR ENTREGUES</th><th>QTD SACOS ATESTADOS</th><th>VALOR ATESTADOS</th><th>QTD SACOS +20%</th><th>VALOR +20%</th><th>LIQUIDADA?</th><th>DATA DE PAGAMENTO</th><th></th></tr></thead><tbody>' +
         S1.map(function (x) {
-          return '<tr><td>' + DBR(x.data) + '</td><td>' + DBR(x.dataLiberacao) + '</td><td>' + E(x.codNota) + '</td><td><b>' + E(x.numero) + '</b></td><td>' + E(x.codParte) + '</td><td>' + E(x.produto) + '</td><td class="n">' + num(x.qtd) + '</td><td class="n valor-r">' + BRL(x.valor) + '</td><td>' + selo(x) + '</td><td>' + DBR(x.dataPagto) + '</td><td style="white-space:nowrap">' + acoes(x) + '</td></tr>';
-        }).join('') + '</tbody><tfoot><tr><td colspan="6">' + S1.length + ' nota(s) de saída</td><td class="n">' + NF(soma(S1, 'qtd')) + '</td><td class="n valor-r">' + BRL(soma(S1, 'valor')) + '</td><td colspan="3">A receber: ' + BRL(abertoS) + '</td></tr></tfoot>';
+          return '<tr><td>' + DBR(x.data) + '</td><td>' + DBR(x.dataLiberacao) + '</td><td>' + E(x.codNota) + '</td><td><b>' + E(x.numero) + '</b></td><td>' + E(x.codParte) + '</td><td>' + E(x.produto) + '</td><td class="n">' + num(x.qtd) + '</td><td class="n valor-r">' + BRL(x.valor) + '</td><td class="n">' + num(x.qtdEntregues) + '</td><td class="n valor-r">' + brlv(x.valorEntregues) + '</td><td class="n">' + num(x.qtdAtestados) + '</td><td class="n valor-r">' + brlv(x.valorAtestados) + '</td><td class="n">' + num(x.qtdIncremento) + '</td><td class="n valor-r">' + brlv(x.valorIncremento) + '</td><td>' + selo(x) + '</td><td>' + DBR(x.dataPagto) + '</td><td style="white-space:nowrap">' + acoes(x) + '</td></tr>';
+        }).join('') + '</tbody><tfoot><tr><td colspan="6">' + S1.length + ' nota(s) de saída</td><td class="n">' + NF(soma(S1, 'qtd')) + '</td><td class="n valor-r">' + BRL(soma(S1, 'valor')) + '</td><td class="n">' + NF(soma(S1, 'qtdEntregues')) + '</td><td class="n valor-r">' + BRL(soma(S1, 'valorEntregues')) + '</td><td class="n">' + NF(soma(S1, 'qtdAtestados')) + '</td><td class="n valor-r">' + BRL(soma(S1, 'valorAtestados')) + '</td><td class="n">' + NF(soma(S1, 'qtdIncremento')) + '</td><td class="n valor-r">' + BRL(soma(S1, 'valorIncremento')) + '</td><td colspan="3">A receber: ' + BRL(abertoS) + '</td></tr></tfoot>';
       if (Q('#fat-relatorio').style.display !== 'none') relatorio();
     }
 
@@ -1951,6 +2050,9 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
       var linhaS = function (nome, A) { return '<tr><td>' + nome + '</td><td>' + A.length + '</td><td class="n">' + NF(soma(A, 'qtd')) + '</td><td class="n valor-r">' + BRL(soma(A, 'valor')) + '</td></tr>'; };
       h += '<h3>Saídas</h3>' + tabelaRel(['SITUAÇÃO', 'NOTAS', 'QTD', 'VALOR'], [linhaS('Liquidadas', Spg), linhaS('A receber', Sab)],
         '<td>Total</td><td>' + Sa.length + '</td><td class="n">' + NF(soma(Sa, 'qtd')) + '</td><td class="n valor-r">' + BRL(soma(Sa, 'valor')) + '</td>');
+      var linhaQ = function (nome, A) { return '<tr><td>' + nome + '</td><td class="n">' + NF(soma(A, 'qtdEntregues')) + '</td><td class="n valor-r">' + BRL(soma(A, 'valorEntregues')) + '</td><td class="n">' + NF(soma(A, 'qtdAtestados')) + '</td><td class="n valor-r">' + BRL(soma(A, 'valorAtestados')) + '</td><td class="n">' + NF(soma(A, 'qtdIncremento')) + '</td><td class="n valor-r">' + BRL(soma(A, 'valorIncremento')) + '</td></tr>'; };
+      h += '<h3>Saídas: sacos entregues, atestados e com +20%</h3>' + tabelaRel(['SITUAÇÃO', 'SACOS ENTREGUES', 'VALOR', 'SACOS ATESTADOS', 'VALOR', 'SACOS +20%', 'VALOR'], [linhaQ('Liquidadas', Spg), linhaQ('A receber', Sab)],
+        '<td>Total</td><td class="n">' + NF(soma(Sa, 'qtdEntregues')) + '</td><td class="n valor-r">' + BRL(soma(Sa, 'valorEntregues')) + '</td><td class="n">' + NF(soma(Sa, 'qtdAtestados')) + '</td><td class="n valor-r">' + BRL(soma(Sa, 'valorAtestados')) + '</td><td class="n">' + NF(soma(Sa, 'qtdIncremento')) + '</td><td class="n valor-r">' + BRL(soma(Sa, 'valorIncremento')) + '</td>');
       var meses = {};
       L.forEach(function (x) { var m = String(x[ref] || x.data || '').slice(0, 7) || 's/ data'; meses[m] = meses[m] || { e: 0, s: 0 }; if (x.sentido === 'Saída') meses[m].s += Number(x.valor) || 0; else meses[m].e += Number(x.valor) || 0; });
       var ord = Object.keys(meses).sort();
@@ -2012,6 +2114,21 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
       FORMS.Entrada.elements[n].addEventListener('change', function () { var v = lerNum(this.value); if (!isNaN(v)) this.value = String(arred(v)); });
     });
     FORMS.Entrada.addEventListener('reset', function () { ['qtdMilho', 'qtdSorgo'].forEach(function (n) { delete FORMS.Entrada.elements[n].dataset.manual; }); });
+
+    // saída: sacos com incremento de 20% = atestados × 1,2 (ou entregues × 1,2 se não houver atestados); arredondamento matemático
+    var inc_ = FORMS['Saída'].elements['qtdIncremento'];
+    function autoIncremento() {
+      var f = FORMS['Saída'].elements;
+      if (inc_.dataset.manual === '1' && inc_.value !== '') return;
+      var base = lerNum(f['qtdAtestados'].value); if (!(base > 0)) base = lerNum(f['qtdEntregues'].value);
+      inc_.value = base > 0 ? String(arred(base * 1.2)) : '';
+    }
+    inc_.addEventListener('input', function (ev) { if (ev.isTrusted !== false) this.dataset.manual = '1'; });
+    ['qtdEntregues', 'qtdAtestados'].forEach(function (n) { FORMS['Saída'].elements[n].addEventListener('input', autoIncremento); });
+    ['qtdEntregues', 'qtdAtestados', 'qtdIncremento'].forEach(function (n) {
+      FORMS['Saída'].elements[n].addEventListener('change', function () { var v = lerNum(this.value); if (!isNaN(v) && this.value !== '') this.value = String(arred(v)); });
+    });
+    FORMS['Saída'].addEventListener('reset', function () { delete inc_.dataset.manual; });
 
     function completar(c, s) {
       var L = DADOS.linhas.filter(function (x) { return x.sentido === s; }).sort(function (a, b) { return String(b.data).localeCompare(String(a.data)) || b._row - a._row; });
@@ -2105,6 +2222,158 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
       b.disabled = false; b.textContent = 'Importar da planilha';
     };
   } catch (e) { console.error('Faturamento/anexos:', e); }
+})();
+
+/* ===== CONTROLE DE FATURAMENTO (aba nova) ===== */
+(function () {
+  'use strict';
+  var DADOS = { notas: [], datas: [], lib: {} };
+  var Q = function (s) { return document.querySelector(s); };
+  function fm(v) { return v === '' || v == null ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function curta(d) { var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) : ''; }
+  function nv(v) { return Number(v) || 0; }
+  function colunas() {
+    var com = DADOS.datas.filter(function (d) { return d.data; }).sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); });
+    var sem = DADOS.datas.filter(function (d) { return !d.data; }).sort(function (a, b) { return a.ordem - b.ordem || a.id - b.id; });
+    return com.concat(sem);
+  }
+  function liberado(n) { var m = DADOS.lib[n.id] || {}; return Object.keys(m).reduce(function (s, k) { return s + nv(m[k]); }, 0); }
+  function saldo(n) { return Math.round((nv(n.valor) - liberado(n)) * 100) / 100; }
+  function filtradas() {
+    var b = norm_(Q('#cf-busca').value), so = Q('#cf-so-saldo').checked, ord = Q('#cf-ordem').value;
+    var L = DADOS.notas.filter(function (n) {
+      if (so && !(saldo(n) > 0)) return false;
+      return !b || norm_(n.nrNf + ' ' + n.cliente + ' ' + n.obs).indexOf(b) >= 0;
+    });
+    var cmpNf = function (a, c) { return String(a.nrNf).localeCompare(String(c.nrNf), 'pt-BR', { numeric: true }); };
+    L.sort(function (a, c) {
+      if (ord === 'nfd') return cmpNf(c, a);
+      if (ord === 'emi') return String(a.emissao || '9999').localeCompare(String(c.emissao || '9999')) || cmpNf(a, c);
+      if (ord === 'emid') return String(c.emissao || '').localeCompare(String(a.emissao || '')) || cmpNf(c, a);
+      return cmpNf(a, c);
+    });
+    return L;
+  }
+  function desenhar() {
+    var cols = colunas(), L = filtradas();
+    Q('#dl-cfat-cli').innerHTML = Array.from(new Set(DADOS.notas.map(function (n) { return n.cliente; }).filter(Boolean))).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+    var h = '<thead><tr><th rowspan="2">NR NF</th><th rowspan="2">CLIENTE</th><th rowspan="2">EMISSÃO</th><th rowspan="2">VALOR</th><th rowspan="2">OBS.</th>' +
+      (cols.length ? '<th colspan="' + cols.length + '" class="cf-grupo">DATA LIBERAÇÃO</th>' : '') +
+      '<th rowspan="2">LIBERADO</th><th rowspan="2">SALDO</th><th rowspan="2" class="no-print"></th></tr><tr>' +
+      cols.map(function (c) {
+        return '<th class="cf-data"><div class="cf-tit">' + (c.data ? esc(curta(c.data)) : '<b>' + esc(c.titulo || 'A LIBERAR') + '</b>') + '</div>' +
+          '<div class="no-print"><input type="date" value="' + esc(c.data) + '" data-act="setdata" data-d="' + c.id + '" title="Escolher a data desta coluna"> ' +
+          '<button class="mini" data-act="deldata" data-d="' + c.id + '" title="Remover coluna">✕</button></div></th>';
+      }).join('') + '</tr></thead>';
+    var corpo = L.map(function (n) {
+      var m = DADOS.lib[n.id] || {};
+      return '<tr class="' + (n.destaque ? 'destaque' : '') + '" data-id="' + n.id + '">' +
+        '<td><input data-f="nrNf" data-id="' + n.id + '" value="' + esc(n.nrNf) + '" maxlength="20"></td>' +
+        '<td><input data-f="cliente" data-id="' + n.id + '" list="dl-cfat-cli" value="' + esc(n.cliente) + '" maxlength="80"></td>' +
+        '<td><input type="date" data-f="emissao" data-id="' + n.id + '" value="' + esc(n.emissao) + '"></td>' +
+        '<td class="n"><input data-f="valor" data-id="' + n.id + '" inputmode="decimal" value="' + fm(n.valor) + '"></td>' +
+        '<td><input data-f="obs" data-id="' + n.id + '" value="' + esc(n.obs) + '" maxlength="120"></td>' +
+        cols.map(function (c) { return '<td class="n"><input data-n="' + n.id + '" data-d="' + c.id + '" inputmode="decimal" value="' + (m[c.id] ? fm(m[c.id]) : '') + '"></td>'; }).join('') +
+        '<td class="n" data-calc="lib" data-id="' + n.id + '"></td><td class="n" data-calc="saldo" data-id="' + n.id + '"></td>' +
+        '<td class="no-print" style="white-space:nowrap"><button class="mini" data-act="star" data-id="' + n.id + '" title="Destacar em azul">' + (n.destaque ? '★' : '☆') + '</button> ' +
+        '<button class="mini" data-act="del" data-id="' + n.id + '" title="Excluir nota">✕</button></td></tr>';
+    }).join('');
+    var vazio = '<tr><td colspan="' + (8 + cols.length) + '" class="st">Nenhuma nota' + (DADOS.notas.length ? ' com esse filtro' : ' cadastrada ainda') + '.</td></tr>';
+    var foot = '<tfoot><tr><td colspan="3" data-calc="qtd"></td><td class="n" data-calc="tvalor"></td><td></td>' +
+      cols.map(function (c) { return '<td class="n" data-calc="tcol" data-d="' + c.id + '"></td>'; }).join('') +
+      '<td class="n" data-calc="tlib"></td><td class="n" data-calc="tsaldo"></td><td class="no-print"></td></tr></tfoot>';
+    Q('#tb-cfat').innerHTML = h + '<tbody>' + (L.length ? corpo : vazio) + '</tbody>' + foot;
+    calcular();
+  }
+  function calcular() {
+    var L = filtradas(), cols = colunas();
+    var tv = 0, tl = 0, ts = 0, tc = {};
+    L.forEach(function (n) {
+      var lb = liberado(n), sd = saldo(n); tv += nv(n.valor); tl += lb; ts += sd;
+      cols.forEach(function (c) { tc[c.id] = (tc[c.id] || 0) + nv((DADOS.lib[n.id] || {})[c.id]); });
+      var a = Q('td[data-calc="lib"][data-id="' + n.id + '"]'), b = Q('td[data-calc="saldo"][data-id="' + n.id + '"]');
+      if (a) a.textContent = fm(lb);
+      if (b) { b.textContent = fm(sd); b.className = 'n ' + (sd < 0 ? 'valor-d' : sd === 0 ? 'valor-r' : ''); b.title = sd < 0 ? 'Liberado acima do valor da nota' : ''; }
+    });
+    var set = function (sel, txt) { var e = Q(sel); if (e) e.textContent = txt; };
+    set('td[data-calc="qtd"]', L.length + ' nota(s)'); set('td[data-calc="tvalor"]', fm(tv)); set('td[data-calc="tlib"]', fm(tl)); set('td[data-calc="tsaldo"]', fm(ts));
+    cols.forEach(function (c) { set('td[data-calc="tcol"][data-d="' + c.id + '"]', fm(tc[c.id] || 0)); });
+    var tvAll = DADOS.notas.reduce(function (s, n) { return s + nv(n.valor); }, 0), tlAll = DADOS.notas.reduce(function (s, n) { return s + liberado(n); }, 0);
+    Q('#cf-cards').innerHTML = [['NOTAS', String(DADOS.notas.length), ''], ['VALOR DAS NOTAS', brl(tvAll), ''], ['JÁ LIBERADO', brl(tlAll), 'cred'], ['A LIBERAR (SALDO)', brl(tvAll - tlAll), 'divida']]
+      .map(function (c) { return '<div class="kpi ' + c[2] + '"><small>' + c[0] + '</small><b>' + c[1] + '</b></div>'; }).join('');
+  }
+  async function carregar() { DADOS = await api('getCFat'); desenhar(); }
+  window.carregarCFat = function () { return carregar().catch(function (e) { toast(e.message, true); }); };
+  function achar(id) { return DADOS.notas.filter(function (n) { return n.id === Number(id); })[0]; }
+
+  Q('#tb-cfat').addEventListener('change', async function (ev) {
+    var t = ev.target;
+    try {
+      if (t.dataset.act === 'setdata') { await api('atualizarCFatData', t.dataset.d, t.value); await carregar(); toast(t.value ? 'Data da coluna salva.' : 'Coluna voltou para "A LIBERAR".'); return; }
+      if (t.dataset.f) {
+        var n = achar(t.dataset.id), v = t.value, campo = {};
+        campo[t.dataset.f] = v;
+        await api('atualizarCFatNota', n.id, campo);
+        n[t.dataset.f] = t.dataset.f === 'valor' ? num_(v) : v;
+        if (t.dataset.f === 'valor') t.value = fm(n.valor);
+        calcular();
+        if (saldo(n) < 0) toast('Atenção: o valor liberado desta nota ficou acima do valor da nota.', true);
+        return;
+      }
+      if (t.dataset.n) {
+        var nn = achar(t.dataset.n), val = num_(t.value);
+        if (val < 0) { toast('O valor não pode ser negativo.', true); t.value = ''; return; }
+        await api('salvarCFatLib', nn.id, t.dataset.d, val);
+        DADOS.lib[nn.id] = DADOS.lib[nn.id] || {};
+        if (val > 0) DADOS.lib[nn.id][t.dataset.d] = val; else delete DADOS.lib[nn.id][t.dataset.d];
+        t.value = val > 0 ? fm(val) : '';
+        calcular();
+        if (saldo(nn) < 0) toast('Atenção: a soma liberada passou do valor da nota ' + nn.nrNf + '.', true);
+      }
+    } catch (e) { toast(e.message, true); carregar().catch(function () {}); }
+  });
+  Q('#tb-cfat').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); ev.target.blur(); } });
+  Q('#tb-cfat').addEventListener('click', async function (ev) {
+    var b = ev.target.closest('button[data-act]'); if (!b) return;
+    try {
+      if (b.dataset.act === 'star') { var n = achar(b.dataset.id); await api('atualizarCFatNota', n.id, { destaque: !n.destaque }); n.destaque = !n.destaque; desenhar(); }
+      if (b.dataset.act === 'del') {
+        var x = achar(b.dataset.id);
+        if (!(await modal('Excluir a nota ' + x.nrNf + ' deste controle? Os valores liberados dela também serão apagados.'))) return;
+        await api('excluirCFatNota', x.id); toast('Nota excluída.'); await carregar();
+      }
+      if (b.dataset.act === 'deldata') {
+        var c = DADOS.datas.filter(function (d) { return d.id === Number(b.dataset.d); })[0];
+        if (!(await modal('Remover a coluna ' + (c.data ? curta(c.data) : 'A LIBERAR') + '? Os valores lançados nela serão apagados.'))) return;
+        await api('excluirCFatData', c.id); toast('Coluna removida.'); await carregar();
+      }
+    } catch (e) { toast(e.message, true); }
+  });
+  Q('#cf-add-data').onclick = async function () { try { await api('addCFatData'); await carregar(); toast('Coluna "A LIBERAR" adicionada no fim. Escolha a data no cabeçalho quando souber.'); } catch (e) { toast(e.message, true); } };
+  Q('#cf-refresh').onclick = function () { carregar().catch(function (e) { toast(e.message, true); }); };
+  ['#cf-busca', '#cf-ordem', '#cf-so-saldo'].forEach(function (s) { Q(s).addEventListener('input', desenhar); Q(s).addEventListener('change', desenhar); });
+  Q('#cf-limpar').onclick = function () { Q('#cf-busca').value = ''; Q('#cf-so-saldo').checked = false; Q('#cf-ordem').value = 'nf'; desenhar(); };
+  Q('#cf-trazer').onclick = async function () {
+    if (!(await modal('Cadastrar aqui as notas de SAÍDA do Faturamento que ainda não estão neste controle? Entram só NR NF, emissão e valor; cliente e liberações você preenche. Notas já existentes não são repetidas.'))) return;
+    try { var n = await api('importarCFatDasNotas'); toast(n + ' nota(s) trazida(s).'); await carregar(); } catch (e) { toast(e.message, true); }
+  };
+  Q('#f-cfat').onsubmit = async function (ev) {
+    ev.preventDefault();
+    var f = ev.target, o = {}; new FormData(f).forEach(function (v, k) { o[k] = v; });
+    try { await api('salvarCFatNota', o); f.reset(); toast('Nota cadastrada.'); await carregar(); } catch (e) { toast(e.message, true); }
+  };
+  Q('#cf-csv').onclick = function () {
+    var cols = colunas(), L = filtradas();
+    var cel = function (v) { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var linhas = [['NR NF', 'CLIENTE', 'EMISSAO', 'VALOR', 'OBS'].concat(cols.map(function (c) { return c.data ? curta(c.data) : 'A LIBERAR'; }), ['LIBERADO', 'SALDO'])];
+    L.forEach(function (n) {
+      var m = DADOS.lib[n.id] || {};
+      linhas.push([n.nrNf, n.cliente, dbr(n.emissao), fm(n.valor), n.obs].concat(cols.map(function (c) { return m[c.id] ? fm(m[c.id]) : ''; }), [fm(liberado(n)), fm(saldo(n))]));
+    });
+    var blob = new Blob(['\ufeff' + linhas.map(function (l) { return l.map(cel).join(';'); }).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'controle-de-faturamento.csv'; document.body.appendChild(a); a.click(); a.remove();
+  };
+  Q('#cf-print').onclick = function () { document.body.classList.add('imp-cfat'); window.print(); setTimeout(function () { document.body.classList.remove('imp-cfat'); }, 500); };
 })();
 
 /* ===== INICIALIZAÇÃO: protege as telas (sem sessão = só a tela de login) ===== */

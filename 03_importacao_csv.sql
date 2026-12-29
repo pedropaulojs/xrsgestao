@@ -28,7 +28,7 @@ language plpgsql immutable set search_path = '' as $$
 declare m text[];
 begin
   if t is null or btrim(t) = '' then return null; end if;
-  m := regexp_match(btrim(t), '^(\d{4})-(\d{2})-(\d{2})');
+  m := regexp_match(btrim(t), '^(\d{4})[-/](\d{2})[-/](\d{2})');
   if m is not null then return make_date(m[1]::int, m[2]::int, m[3]::int); end if;
   m := regexp_match(btrim(t), '^(\d{1,2})/(\d{1,2})/(\d{2,4})');
   if m is not null then
@@ -51,14 +51,16 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- ---------- tabelas de passagem (todas as colunas em texto) ----------
-create table public.stg_listas      (lista text, valor text);
-create table public.stg_credores    (credor text, tipo text, valor_inicial text, juros_am text, vencimento text, obs text, inicio text, meses text);
-create table public.stg_locais      (localizacao text, municipio text, responsavel text, previsto text, ajuste text, obs text, origem text);
-create table public.stg_lancamentos (nr text, data text, natureza text, valor text, tipo text, origem text, destino text, historico text, finalidade text, forma text, prazo text, data_pagto text, juros text, pago text, quando text, valor_pago text, obs text, obs2 text, credor text, anexos text);
-create table public.stg_ensacamento (data text, equipe text, ensacador text, localizacao text, municipio text, sacos text, valor_saco text, total text, saida text, fardos_qtd text, fardos_valor text, fardos_total text, outras text, data_pagto text, modalidade text, obs1 text, obs2 text);
-create table public.stg_entregas    (data text, responsavel text, localizacao text, municipio text, saida text, peso_carga text, peso_saco text, destino text, obs text);
-create table public.stg_diario      (data text, quem text, com_quem text, acao text, providenciado text, obs text);
-create table public.stg_faturamento (sentido text, ordem text, data text, numero text, emissao_propria text, valor text, qtd text, qtd_milho text, qtd_sorgo text, doc text, ie text, cod_parte text, parte text, endereco text, municipio text, cep text, lancado text, cod_nota text, produto text, anexos text, situacao text, data_pagto text, data_liberacao text);
+-- (este arquivo pode ser rodado de novo sem erro: as tabelas só são criadas se não existirem)
+create table if not exists public.stg_listas      (lista text, valor text);
+create table if not exists public.stg_credores    (credor text, tipo text, valor_inicial text, juros_am text, vencimento text, obs text, inicio text, meses text);
+create table if not exists public.stg_locais      (localizacao text, municipio text, responsavel text, previsto text, ajuste text, obs text, origem text);
+create table if not exists public.stg_lancamentos (nr text, data text, natureza text, valor text, tipo text, origem text, destino text, historico text, finalidade text, forma text, prazo text, data_pagto text, juros text, pago text, quando text, valor_pago text, obs text, obs2 text, credor text, anexos text);
+create table if not exists public.stg_ensacamento (data text, equipe text, ensacador text, localizacao text, municipio text, sacos text, valor_saco text, total text, saida text, fardos_qtd text, fardos_valor text, fardos_total text, outras text, data_pagto text, modalidade text, obs1 text, obs2 text);
+create table if not exists public.stg_entregas    (data text, responsavel text, localizacao text, municipio text, saida text, peso_carga text, peso_saco text, destino text, obs text);
+create table if not exists public.stg_diario      (data text, quem text, com_quem text, acao text, providenciado text, obs text);
+create table if not exists public.stg_faturamento (sentido text, ordem text, data text, numero text, emissao_propria text, valor text, qtd text, qtd_milho text, qtd_sorgo text, doc text, ie text, cod_parte text, parte text, endereco text, municipio text, cep text, lancado text, cod_nota text, produto text, anexos text, situacao text, data_pagto text, data_liberacao text,
+                                    qtd_entregues text, valor_entregues text, qtd_atestados text, valor_atestados text, qtd_incremento text, valor_incremento text);
 
 alter table public.stg_listas      enable row level security;
 alter table public.stg_credores    enable row level security;
@@ -120,9 +122,9 @@ begin
                            fardos_valor, fardos_total, outras, data_pagto, modalidade, obs1, obs2)
   select br_date(data), br_txt(equipe), br_txt(ensacador), br_txt(localizacao), br_txt(municipio),
          coalesce(br_num(sacos),0), coalesce(br_num(valor_saco),0),
-         round(coalesce(br_num(sacos),0) * coalesce(br_num(valor_saco),0), 2), coalesce(br_num(saida),0),
+         coalesce(br_num(total), round(coalesce(br_num(sacos),0) * coalesce(br_num(valor_saco),0), 2)), coalesce(br_num(saida),0),
          coalesce(br_num(fardos_qtd),0), coalesce(br_num(fardos_valor),0),
-         round(coalesce(br_num(fardos_qtd),0) * coalesce(br_num(fardos_valor),0), 2), coalesce(br_num(outras),0),
+         coalesce(br_num(fardos_total), round(coalesce(br_num(fardos_qtd),0) * coalesce(br_num(fardos_valor),0), 2)), coalesce(br_num(outras),0),
          br_date(data_pagto), br_txt(modalidade), br_txt(obs1), br_txt(obs2)
     from stg_ensacamento where br_date(data) is not null;
   get diagnostics n = row_count; r := r || 'ensacamento: ' || n || E'\n';
@@ -130,7 +132,7 @@ begin
   -- entregas
   insert into entregas (data, responsavel, localizacao, municipio, saida, peso_carga, peso_saco, destino, obs)
   select br_date(data), br_txt(responsavel), br_txt(localizacao), br_txt(municipio), br_num(saida), br_num(peso_carga),
-         case when coalesce(br_num(peso_carga),0) > 0 then round(br_num(peso_carga) / br_num(saida), 2) end, br_txt(destino), br_txt(obs)
+         coalesce(br_num(peso_saco), case when coalesce(br_num(peso_carga),0) > 0 then round(br_num(peso_carga) / br_num(saida), 2) end), br_txt(destino), br_txt(obs)
     from stg_entregas where br_date(data) is not null and coalesce(br_num(saida), 0) > 0;
   get diagnostics n = row_count; r := r || 'entregas: ' || n || E'\n';
 
@@ -143,13 +145,15 @@ begin
 
   -- faturamento (notas repetidas são ignoradas pelo índice único)
   insert into faturamento (sentido, ordem, data, numero, emissao_propria, valor, qtd, qtd_milho, qtd_sorgo, doc, ie, cod_parte, parte,
-                           endereco, municipio, cep, lancado, cod_nota, produto, anexos, situacao, data_pagto, data_liberacao)
+                           endereco, municipio, cep, lancado, cod_nota, produto, anexos, situacao, data_pagto, data_liberacao,
+                           qtd_entregues, valor_entregues, qtd_atestados, valor_atestados, qtd_incremento, valor_incremento)
   select case when upper(translate(btrim(sentido),'íÍ','iI')) like 'SAIDA%' then 'Saída' else 'Entrada' end,
          br_txt(ordem), br_date(data), br_txt(numero), br_simnao(emissao_propria), coalesce(br_num(valor), 0),
          br_num(qtd), br_num(qtd_milho), br_num(qtd_sorgo), br_txt(doc), br_txt(ie), br_txt(cod_parte), br_txt(parte),
          br_txt(endereco), br_txt(municipio), br_txt(cep), br_simnao(lancado), br_txt(cod_nota), br_txt(produto), br_txt(anexos),
          case when br_date(data_pagto) is not null then 'SIM' else br_simnao(situacao) end,
-         br_date(data_pagto), br_date(data_liberacao)
+         br_date(data_pagto), br_date(data_liberacao),
+         round(br_num(qtd_entregues)), br_num(valor_entregues), round(br_num(qtd_atestados)), br_num(valor_atestados), round(br_num(qtd_incremento)), br_num(valor_incremento)
     from stg_faturamento where br_date(data) is not null and br_txt(numero) is not null
   on conflict (sentido, (upper(btrim(numero))), (coalesce(upper(btrim(cod_parte)), ''))) do nothing;
   get diagnostics n = row_count; r := r || 'faturamento: ' || n || E'\n';

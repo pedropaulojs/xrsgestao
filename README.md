@@ -16,7 +16,9 @@ Migração do app Google Apps Script (v17.5) para um site estático (HTML/CSS/JS
     ├── 01_schema.sql          <- tabelas, chaves, relações, triggers, RPCs
     ├── 02_rls.sql             <- políticas RLS e permissões mínimas
     ├── 03_importacao_csv.sql  <- tabelas de passagem + conversão dos CSVs
-    └── 04_storage.sql         <- bucket privado de anexos
+    ├── 04_storage.sql         <- bucket privado de anexos
+    ├── 05_faturamento_saida_colunas.sql  <- só se você já criou o banco com a versão anterior do 01
+    └── 06_controle_faturamento.sql       <- aba nova "Controle de Faturamento" (rode uma vez)
 ```
 
 A pasta `supabase/` pode ficar no repositório (não contém segredos) ou fora dele.
@@ -24,7 +26,7 @@ A pasta `supabase/` pode ficar no repositório (não contém segredos) ou fora d
 ## 1. Criar o projeto no Supabase
 
 1. Crie um projeto em supabase.com.
-2. Em **SQL Editor**, rode **nesta ordem**: `01_schema.sql`, `02_rls.sql`, `04_storage.sql`, `03_importacao_csv.sql`.
+2. Em **SQL Editor**, rode **nesta ordem**: `01_schema.sql`, `02_rls.sql`, `04_storage.sql`, `03_importacao_csv.sql`. Rode também o `06_controle_faturamento.sql` (aba "Controle de Faturamento"). Se o banco já foi criado com a versão anterior do `01_schema.sql`, rode também o `05_faturamento_saida_colunas.sql` e execute o `03_importacao_csv.sql` de novo (ele pode ser repetido sem erro).
 3. Em **Authentication > Providers > Email** deixe e-mail/senha ligado. Em **Authentication > URL Configuration** coloque a URL do seu site no Cloudflare em *Site URL* e em *Redirect URLs* (necessário para confirmação de e-mail e recuperação de senha).
 4. Em **Project Settings > API** copie a *Project URL* e a chave **anon / publishable** para o `config.js`. Nunca use a `service_role` no front-end.
 
@@ -59,7 +61,7 @@ A pasta `supabase/` pode ficar no repositório (não contém segredos) ou fora d
 - Aba **Diario** → tabela `stg_diario` → cabeçalho da linha 1:
   `data,quem,com_quem,acao,providenciado,obs`
 - Aba **Faturamento** → tabela `stg_faturamento` → cabeçalho da linha 1:
-  `sentido,ordem,data,numero,emissao_propria,valor,qtd,qtd_milho,qtd_sorgo,doc,ie,cod_parte,parte,endereco,municipio,cep,lancado,cod_nota,produto,anexos,situacao,data_pagto,data_liberacao`
+  `sentido,ordem,data,numero,emissao_propria,valor,qtd,qtd_milho,qtd_sorgo,doc,ie,cod_parte,parte,endereco,municipio,cep,lancado,cod_nota,produto,anexos,situacao,data_pagto,data_liberacao,qtd_entregues,valor_entregues,qtd_atestados,valor_atestados,qtd_incremento,valor_incremento`
 3. No Supabase: **Table Editor**, abra a tabela `stg_*` correspondente, **Insert > Import data from CSV** e envie o arquivo. (Pelo terminal também serve: `\copy stg_lancamentos from 'Lancamentos.csv' csv header`.)
 4. Importe os credores **antes** de conferir os lançamentos: o vínculo do lançamento ao credor é feito pelo nome.
 5. No **SQL Editor** rode `select public.importar_dados();`. O retorno mostra quantas linhas entraram em cada tabela e avisa se algum lançamento citar credor inexistente.
