@@ -144,3 +144,38 @@ body.escuro .sit.ok{background:#14452a;color:#bff0d2;border-color:#14452a}body.e
 .cf-box{background:var(--card,#fff);color:inherit;border-radius:12px;padding:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .cf-box label{display:block;margin:8px 0}.cf-box input{width:100%;box-sizing:border-box}
 .cf-lin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.25)}
+
+/* ===== Impressão formatada ===== */
+#print-area{display:none}
+@media print{
+  body.imprimindo > *:not(#print-area){display:none!important}
+  body.imprimindo{background:#fff!important;color:#000!important}
+  body.imprimindo #print-area{display:block!important;color:#000;background:#fff;font:11px/1.35 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print-area .pa-top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f2937;padding-bottom:6px;margin-bottom:10px}
+  #print-area h1{font-size:17px;margin:0}
+  #print-area .pa-sub{font-size:11px;color:#444;margin-top:3px}
+  #print-area .pa-data{font-size:10px;color:#444;white-space:nowrap}
+  #print-area h3{font-size:13px;margin:12px 0 5px}
+  #print-area .pa-bloco{margin-bottom:10px}
+  #print-area table{width:100%;border-collapse:collapse;font-size:10px;table-layout:auto}
+  #print-area.pa-sm table{font-size:9px}
+  #print-area.pa-xs table{font-size:7.5px}
+  #print-area th,#print-area td{border:1px solid #888;padding:3px 5px;text-align:left;vertical-align:top;background:transparent!important;color:#000!important;word-break:break-word}
+  #print-area th{background:#e5e7eb!important;font-weight:700;text-align:center}
+  #print-area td.n,#print-area .n{text-align:right;white-space:nowrap}
+  #print-area thead{display:table-header-group}
+  #print-area tfoot{display:table-row-group;font-weight:700}
+  #print-area tr{break-inside:avoid;page-break-inside:avoid}
+  #print-area .valor-d{color:#b91c1c!important}#print-area .valor-r{color:#047857!important}
+  #print-area tr.destaque td{background:#dbe7f5!important}
+  #print-area .cf-badge{border:1px solid #888;padding:0 4px;font-size:9px}
+  #print-area .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  #print-area .kpi{border:1px solid #999;border-radius:5px;padding:5px 7px;break-inside:avoid;background:#fff!important}
+  #print-area .kpi small{display:block;font-size:9px;color:#444;text-transform:uppercase}
+  #print-area .kpi b{font-size:13px}
+  #print-area .graficos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #print-area .graficos .card{border:1px solid #bbb;border-radius:6px;padding:6px;break-inside:avoid}
+  #print-area .graficos h4{margin:0 0 4px;font-size:11px}
+  #print-area .card{box-shadow:none;border:0;padding:0;background:#fff!important}
+  #print-area .tabela-wrap{overflow:visible;max-height:none}
+}

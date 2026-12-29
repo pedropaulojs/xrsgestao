@@ -2517,6 +2517,113 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
   Q('#cf-print').onclick = function () { document.body.classList.add('imp-cfat'); window.print(); setTimeout(function () { document.body.classList.remove('imp-cfat'); }, 500); };
 })();
 
+/* ===== IMPRESSÃO FORMATADA (relatório limpo em todas as abas) ===== */
+(function () {
+  'use strict';
+  var Q = function (s) { return document.querySelector(s); };
+  function brData(v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return m ? m[3] + '/' + m[2] + '/' + m[1] : v; }
+  function agora() { var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function posCol(row, k) {
+    var pos = 0, cels = row.cells;
+    for (var i = 0; i < cels.length; i++) { var sp = cels[i].colSpan || 1; if (k >= pos && k < pos + sp) return cels[i]; pos += sp; }
+    return null;
+  }
+  function colunasAcao(t) {
+    if (!t.tHead || t.tHead.rows.length !== 1) return [];
+    var out = [], pos = 0, ths = t.tHead.rows[0].cells;
+    for (var i = 0; i < ths.length; i++) {
+      var sp = ths[i].colSpan || 1;
+      if (sp === 1 && ths[i].textContent.trim() === '') {
+        var ok = true;
+        Array.prototype.forEach.call(t.tBodies.length ? t.tBodies[0].rows : [], function (r) {
+          var c = posCol(r, pos);
+          if (c && c.colSpan === 1 && c.textContent.trim() !== '' && !c.querySelector('button')) ok = false;
+        });
+        if (ok) out.push(pos);
+      }
+      pos += sp;
+    }
+    return out;
+  }
+  function tirarCols(t, set) {
+    if (!set.length) return;
+    Array.prototype.forEach.call(t.rows, function (r) {
+      var pos = 0;
+      Array.prototype.slice.call(r.cells).forEach(function (cel) {
+        var sp = cel.colSpan || 1, rm = 0;
+        for (var k = pos; k < pos + sp; k++) if (set.indexOf(k) >= 0) rm++;
+        if (rm === sp) cel.remove(); else if (rm) cel.colSpan = sp - rm;
+        pos += sp;
+      });
+    });
+  }
+  function limpar(orig) {
+    var c = orig.cloneNode(true);
+    var oi = orig.querySelectorAll('input,select,textarea'), ci = c.querySelectorAll('input,select,textarea');
+    for (var i = 0; i < oi.length; i++) {
+      var o = oi[i], txt = '';
+      if (o.tagName === 'SELECT') txt = o.selectedIndex >= 0 ? o.options[o.selectedIndex].text : '';
+      else if (o.type === 'checkbox' || o.type === 'radio') txt = o.checked ? '✔' : '';
+      else if (o.type === 'date') txt = brData(o.value);
+      else if (o.type === 'hidden') txt = '';
+      else txt = o.value;
+      ci[i].replaceWith(document.createTextNode(txt));
+    }
+    var oc = orig.querySelectorAll('canvas'), cc = c.querySelectorAll('canvas');
+    for (var j = 0; j < oc.length; j++) {
+      var img = document.createElement('img');
+      try { img.src = oc[j].toDataURL('image/png'); } catch (e) { continue; }
+      img.style.maxWidth = '100%'; cc[j].replaceWith(img);
+    }
+    var ot = orig.tagName === 'TABLE' ? [orig] : orig.querySelectorAll('table'), ct = c.tagName === 'TABLE' ? [c] : c.querySelectorAll('table');
+    for (var k = 0; k < ot.length; k++) tirarCols(ct[k], colunasAcao(ot[k]));
+    Array.prototype.forEach.call(c.querySelectorAll('.no-print,button,script,datalist,.tabs2'), function (x) { x.remove(); });
+    c.removeAttribute('id'); c.removeAttribute('style');
+    return c;
+  }
+  function bloco(sel, titulo) {
+    var el = Q(sel); if (!el || !el.textContent.trim()) return '';
+    return '<div class="pa-bloco">' + (titulo ? '<h3>' + esc(titulo) + '</h3>' : '') + limpar(el).outerHTML + '</div>';
+  }
+  function filtros(lista) {
+    return lista.map(function (x) {
+      var e = Q('#' + x[1]); if (!e) return '';
+      var v = e.type === 'checkbox' ? (e.checked ? 'sim' : '') : e.tagName === 'SELECT' ? (e.value ? e.options[e.selectedIndex].text : '') : brData(e.value);
+      return v ? x[0] + ': ' + v : '';
+    }).filter(Boolean).join('  ·  ');
+  }
+  function imprimir(o) {
+    var area = document.getElementById('print-area');
+    if (!area) { area = document.createElement('div'); area.id = 'print-area'; document.body.appendChild(area); }
+    var nome = (Q('#logo-nome') || {}).textContent || document.title;
+    area.innerHTML = '<div class="pa-top"><div><h1>' + esc(nome) + ' — ' + esc(o.titulo) + '</h1><div class="pa-sub">' + esc(o.sub || '') + '</div></div><div class="pa-data">Emitido em ' + agora() + '</div></div>' + o.blocos.join('');
+    var maxc = 0;
+    Array.prototype.forEach.call(area.querySelectorAll('table'), function (t) { var r = t.rows[0], n = 0; if (r) Array.prototype.forEach.call(r.cells, function (c) { n += c.colSpan || 1; }); if (n > maxc) maxc = n; });
+    area.className = maxc > 15 ? 'pa-xs' : maxc > 9 ? 'pa-sm' : '';
+    var st = document.getElementById('print-page'); if (st) st.remove();
+    st = document.createElement('style'); st.id = 'print-page';
+    st.textContent = '@page{size:A4 ' + (o.orient || 'landscape') + ';margin:9mm}';
+    document.head.appendChild(st);
+    document.body.classList.add('imprimindo');
+    var fim = function () { document.body.classList.remove('imprimindo'); var s = document.getElementById('print-page'); if (s) s.remove(); window.removeEventListener('afterprint', fim); };
+    window.addEventListener('afterprint', fim);
+    setTimeout(function () { window.print(); }, 80);
+  }
+  window.imprimirRelatorio = imprimir;
+  function lig(id, fn) { var b = Q('#' + id); if (b) b.onclick = function () { try { fn(); } catch (e) { toast('Não foi possível imprimir: ' + e.message, true); } }; }
+  lig('ctrl-print', function () {
+    imprimir({ titulo: 'Controle Financeiro', sub: filtros([['Mês', 'f-mes'], ['Natureza', 'f-nat'], ['Categoria', 'f-cat'], ['Pago', 'f-pago'], ['Ordem', 'f-ordem'], ['Busca', 'busca-ctrl']]), blocos: [bloco('#ind'), bloco('#venc'), bloco('#tb-ctrl')] });
+  });
+  lig('cred-print', function () { imprimir({ titulo: 'Credores', sub: 'Dívidas, juros e saldo devedor', blocos: [bloco('#cred-cards'), bloco('#tb-cred'), bloco('#cred-extrato')] }); });
+  lig('fat-print', function () { imprimir({ titulo: 'Faturamento — notas fiscais', sub: '', blocos: [bloco('#tb-fat-e', 'ENTRADA'), bloco('#tb-fat-s', 'SAÍDA')] }); });
+  lig('rel-print', function () { imprimir({ titulo: 'Relatório de faturamento', sub: filtros([['Período por', 'rel-ref'], ['De', 'rel-de'], ['Até', 'rel-ate']]), orient: 'portrait', blocos: [bloco('#rel-corpo')] }); });
+  lig('est-print', function () { imprimir({ titulo: 'Estoque de sacos', sub: 'Por local: produzido + ajuste − entregue', blocos: [bloco('#est-cards'), bloco('#tb-loc'), bloco('#tb-est', 'Entregas (carregos)')] }); });
+  lig('dia-print', function () { imprimir({ titulo: 'Diário de ações', sub: filtros([['Só pendentes', 'dia-pend'], ['Busca', 'dia-busca']]), blocos: [bloco('#tb-dia')] }); });
+  lig('p-print', function () { var s = Q('#p-aba'); imprimir({ titulo: 'Planilha — ' + s.options[s.selectedIndex].text, sub: filtros([['Busca', 'p-busca']]), blocos: [bloco('#tb-plan'), bloco('#p-total')] }); });
+  lig('d-pdf', function () { var s = Q('#d-aba'); imprimir({ titulo: 'Dashboard — ' + s.options[s.selectedIndex].text, sub: filtros([['De', 'd-ini'], ['Até', 'd-fim']]), orient: 'portrait', blocos: [bloco('#d-cards'), bloco('#d-graf'), bloco('#d-pend')] }); });
+  lig('cf-print', function () { imprimir({ titulo: 'Controle de Faturamento', sub: filtros([['Situação', 'cf-sit'], ['Busca', 'cf-busca']]), blocos: [bloco('#cf-cards'), bloco('#tb-cfat')] }); });
+})();
+
 /* ===== INICIALIZAÇÃO: protege as telas (sem sessão = só a tela de login) ===== */
 (async function boot() {
   try {

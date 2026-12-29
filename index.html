@@ -111,7 +111,7 @@
         <button id="limpar-f">Limpar</button>
         <span class="sep"></span>
         <label class="chk"><input type="checkbox" id="f-modo"> Mostrar todas as colunas (modo planilha)</label>
-        <button id="ctrl-csv">Baixar .csv</button>
+        <button id="ctrl-csv">Baixar .csv</button> <button id="ctrl-print">Imprimir</button>
         <button id="ir-plan">Planilha completa ›</button>
         <button id="importar">Importar dados da planilha original</button>
       </div>
@@ -122,7 +122,7 @@
     <section id="v-cred" class="view">
       <div class="pagehead">
         <div><h2>Credores</h2><small>quanto você deve a cada um — cada lançamento vinculado abate a dívida</small></div>
-        <div class="acoes"><button id="cred-refresh">↻ Atualizar</button><button id="cred-importar" class="primario">Cadastrar credores da planilha (ORIGEM × VALOR)</button><button id="cred-vincular">Vincular pagamentos de juros antigos</button></div>
+        <div class="acoes"><button id="cred-refresh">↻ Atualizar</button><button id="cred-print">Imprimir</button><button id="cred-importar" class="primario">Cadastrar credores da planilha (ORIGEM × VALOR)</button><button id="cred-vincular">Vincular pagamentos de juros antigos</button></div>
       </div>
       <div id="cred-cards" class="cards"></div>
       <div class="tabela-wrap"><table id="tb-cred"></table></div>
@@ -146,7 +146,7 @@
     <section id="v-fat" class="view">
       <div class="pagehead">
         <div><h2>Faturamento</h2><small>notas fiscais de entrada e de saída</small></div>
-        <div class="acoes"><button id="fat-refresh">↻ Atualizar</button><button id="fat-import" class="primario">Importar da planilha</button></div>
+        <div class="acoes"><button id="fat-refresh">↻ Atualizar</button><button id="fat-print">Imprimir notas</button><button id="fat-import" class="primario">Importar da planilha</button></div>
       </div>
 
       <div class="tabs2" id="fat-tabs"><button data-f="notas" class="on">Notas</button><button data-f="rel">Relatório</button></div>
@@ -286,7 +286,7 @@
     </div>
 
     <section id="v-est" class="view">
-      <div class="topo"><h2>Estoque de sacos</h2><small>por local: produzido + ajuste − entregue</small></div>
+      <div class="topo"><button id="est-print" style="float:right">Imprimir</button><h2>Estoque de sacos</h2><small>por local: produzido + ajuste − entregue</small></div>
       <div id="est-cards" class="cards"></div>
       <div class="tabela-wrap"><table id="tb-loc"></table></div>
       <p class="nota">Onde há carregos registrados em "Entregas", vale o total dos carregos; onde não há, valem as retiradas lançadas no ensacamento. O ajuste soma produção que consta só na aba Estoque da planilha.</p>
@@ -332,7 +332,7 @@
       </form>
       <div class="barra">
         <label class="chk"><input type="checkbox" id="dia-pend"> só pendentes</label>
-        <input id="dia-busca" placeholder="Buscar no diário...">
+        <input id="dia-busca" placeholder="Buscar no diário..."> <button id="dia-print">Imprimir</button>
       </div>
       <div class="tabela-wrap"><table id="tb-dia"></table></div>
     </section>
@@ -468,7 +468,7 @@
         <label>Aba
           <select id="p-aba"><option value="LANC">Lançamentos (Controle Financeiro)</option><option value="ENS">Ensacamento (produção e custos)</option><option value="ENT">Entregas / carregos</option><option value="LOC">Locais de estoque</option><option value="DIA">Diário</option><option value="CRED">Credores</option></select></label>
         <label>Buscar<input id="p-busca" placeholder="Digite para filtrar"></label>
-        <button id="p-csv" class="primario">Baixar planilha (.csv)</button>
+        <button id="p-csv" class="primario">Baixar planilha (.csv)</button> <button id="p-print">Imprimir</button>
         <a id="p-sheets" target="_blank"><button type="button">Abrir no Google Sheets</button></a>
       </div>
       <div class="tabela-wrap"><table id="tb-plan"></table></div>
