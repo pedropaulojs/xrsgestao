@@ -243,12 +243,12 @@
           <option value="emi">Emissão (mais antigas)</option>
           <option value="emid">Emissão (mais recentes)</option>
         </select>
-        <label class="chk"><input type="checkbox" id="cf-so-saldo"> Só com saldo a liberar</label>
+        <select id="cf-sit"><option value="">Todas as situações</option><option value="A LIBERAR">A liberar</option><option value="PARCIAL">Parcialmente liberadas</option><option value="LIBERADA">Liberadas</option></select>
         <button id="cf-limpar">Limpar</button>
       </div>
 
       <div class="tabela-wrap"><table id="tb-cfat"></table></div>
-      <p class="nota no-print">Digite o valor liberado direto na célula da data (Enter ou clicar fora salva). Colunas "A LIBERAR" ainda não têm data: escolha a data no cabeçalho quando souber. "Liberado" é a soma das datas e "Saldo" é o valor da nota menos o liberado. A estrela destaca a linha em azul.</p>
+      <p class="nota no-print">Use o botão <b>Liberar</b> da linha para dizer se o valor já foi liberado ou ainda está a liberar e em que data (botões Hoje, Ontem, Amanhã ou outra data). Células em verde estão liberadas; em amarelo, a liberar. Também dá para digitar o valor direto na célula da data. "Liberado" soma só o que já foi liberado e "Saldo" é o valor da nota menos o liberado.</p>
 
       <form id="f-cfat" class="card grid no-print">
         <div class="full"><b>Cadastrar nota no controle</b></div>
@@ -257,9 +257,33 @@
         <label>Emissão<input type="date" name="emissao"></label>
         <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
         <label class="w2">Observações<input name="obs" maxlength="120"></label>
+        <div class="full"><b>Liberação</b>
+          <div class="cf-seg" id="cff-sit"><button type="button" data-s="" class="on">Informar depois</button><button type="button" data-s="1">✔ Já liberada</button><button type="button" data-s="0">⏳ A liberar</button></div>
+        </div>
+        <div id="cff-det" class="full oculto">
+          <div class="cf-chips" id="cff-chips"></div>
+          <div class="grid">
+            <label>Data da liberação<input type="date" id="cff-data"></label>
+            <label>Valor (vazio = valor total da nota)<input id="cff-valor" inputmode="decimal" placeholder="0,00"></label>
+          </div>
+        </div>
         <div class="full"><button class="primario" type="submit">Salvar nota</button></div>
       </form>
     </section>
+
+    <div id="cf-modal" class="cf-overlay oculto">
+      <div class="cf-box">
+        <h3 id="cfm-tit"></h3>
+        <p id="cfm-sub"></p>
+        <div class="cf-seg" id="cfm-sit"><button type="button" data-s="1" class="on">✔ Já liberada</button><button type="button" data-s="0">⏳ A liberar</button></div>
+        <div class="cf-chips" id="cfm-chips"></div>
+        <label>Data<input type="date" id="cfm-data"></label>
+        <label>Valor (R$)<input id="cfm-valor" inputmode="decimal" placeholder="0,00"></label>
+        <button type="button" id="cfm-total" class="mini">Usar saldo da nota</button>
+        <div id="cfm-lista"></div>
+        <div class="acoes"><button type="button" id="cfm-ok" class="primario">Salvar liberação</button><button type="button" id="cfm-fechar">Fechar</button></div>
+      </div>
+    </div>
 
     <section id="v-est" class="view">
       <div class="topo"><h2>Estoque de sacos</h2><small>por local: produzido + ajuste − entregue</small></div>

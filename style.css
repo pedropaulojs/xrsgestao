@@ -127,3 +127,20 @@ body.escuro .sit.ok{background:#14452a;color:#bff0d2;border-color:#14452a}body.e
   body.imp-cfat #v-cfat{display:block!important}
   body.imp-cfat #tb-cfat input{border:0}
 }
+
+.cf-seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.cf-seg button{padding:8px 14px;border:1px solid #9aa6b2;background:transparent;color:inherit;border-radius:8px;cursor:pointer;font-weight:600}
+.cf-seg button.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.cf-chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.cf-chip{padding:6px 12px;border:1px solid #9aa6b2;background:transparent;color:inherit;border-radius:999px;cursor:pointer}
+.cf-chip.on{background:#0f766e;color:#fff;border-color:#0f766e}
+.cf-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.cf-ok{background:#d1fae5;color:#065f46}.cf-parc{background:#fef3c7;color:#92400e}.cf-pend{background:#e5e7eb;color:#374151}
+#tb-cfat td.cf-cel-ok{background:rgba(16,185,129,.18)}
+#tb-cfat td.cf-cel-pend{background:rgba(245,158,11,.22)}
+.cf-btn-lib{background:#0f766e;color:#fff;border-color:#0f766e;font-weight:700}
+.cf-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:60;padding:12px}
+.cf-overlay.oculto{display:none}
+.cf-box{background:var(--card,#fff);color:inherit;border-radius:12px;padding:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.cf-box label{display:block;margin:8px 0}.cf-box input{width:100%;box-sizing:border-box}
+.cf-lin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.25)}
