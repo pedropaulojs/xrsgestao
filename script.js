@@ -860,7 +860,7 @@ ROTAS.getLog = async () => {
 ROTAS.getDiagnostico = async () => {
   const reg = {};
   for (const k of Object.keys(DB.TAB)) { const r = await sb.from(DB.TAB[k]).select('id', { count: 'exact', head: true }); reg[k] = r.count || 0; }
-  return { versao: 'v17.5 (Supabase)', url: APPCFG.SUPABASE_URL, banco: 'Supabase (Postgres)', registros: reg, usuario: SESSAO.email || '', perfil: SESSAO.perfil || '' };
+  return { versao: 'v18.4 (Supabase)', url: APPCFG.SUPABASE_URL, banco: 'Supabase (Postgres)', registros: reg, usuario: SESSAO.email || '', perfil: SESSAO.perfil || '' };
 };
 
 /* ----- usuários (perfis) ----- */
@@ -1394,7 +1394,7 @@ function aplicarMarca() {
   montarTipos();
   const n = CONFIG.nome || 'XRS';
   $('#logo-nome').textContent = n; $('#logo-sub').textContent = CONFIG.subtitulo || 'Controle Financeiro';
-  $('#logo-ver').textContent = ' · ' + (CONFIG.versao || ''); $('#login-titulo').textContent = n + ' · Acesso restrito';
+  $('#logo-ver').textContent = ' · ' + (CONFIG.versao || 'v18.4'); $('#login-titulo').textContent = n + ' · Acesso restrito';
   document.title = n + ' · ' + (CONFIG.subtitulo || 'Controle Financeiro');
 }
 let CFG_ABA = 'geral';
@@ -2592,7 +2592,8 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
       return v ? x[0] + ': ' + v : '';
     }).filter(Boolean).join('  ·  ');
   }
-  function imprimir(o) {
+  function imprimir(o, semPrint) {
+    semPrint = semPrint || PRINT_SEM;
     var area = document.getElementById('print-area');
     if (!area) { area = document.createElement('div'); area.id = 'print-area'; document.body.appendChild(area); }
     var nome = (Q('#logo-nome') || {}).textContent || document.title;
@@ -2605,12 +2606,34 @@ $('#sair').onclick = async () => { await sb.auth.signOut(); };
     st.textContent = '@page{size:A4 ' + (o.orient || 'landscape') + ';margin:9mm}';
     document.head.appendChild(st);
     document.body.classList.add('imprimindo');
+    if (semPrint) return;
     var fim = function () { document.body.classList.remove('imprimindo'); var s = document.getElementById('print-page'); if (s) s.remove(); window.removeEventListener('afterprint', fim); };
     window.addEventListener('afterprint', fim);
     setTimeout(function () { window.print(); }, 80);
   }
   window.imprimirRelatorio = imprimir;
-  function lig(id, fn) { var b = Q('#' + id); if (b) b.onclick = function () { try { fn(); } catch (e) { toast('Não foi possível imprimir: ' + e.message, true); } }; }
+  var POR_TELA = {};
+  var TELA_DO_BOTAO = { 'ctrl-print': 'ctrl', 'cred-print': 'cred', 'fat-print': 'fat', 'est-print': 'est', 'dia-print': 'dia', 'p-print': 'plan', 'd-pdf': 'dash', 'cf-print': 'cfat' };
+  var cur = null;
+  function lig(id, fn) {
+    var tela = TELA_DO_BOTAO[id];
+    if (tela) POR_TELA[tela] = fn;
+    if (id === 'rel-print') POR_TELA['fat:rel'] = fn;
+    var b = Q('#' + id);
+    if (b) b.onclick = function () { try { fn(); } catch (e) { toast('Não foi possível imprimir: ' + e.message, true); } };
+  }
+  /* Ctrl+P / menu do navegador também saem formatados */
+  window.addEventListener('beforeprint', function () {
+    if (document.body.classList.contains('imprimindo')) return;
+    var v = document.querySelector('.view.on'); if (!v) return;
+    var tela = v.id.replace('v-', '');
+    if (tela === 'fat') { var rel = document.getElementById('fat-relatorio'); if (rel && rel.style.display !== 'none') tela = 'fat:rel'; }
+    var fn = POR_TELA[tela]; if (!fn) return;
+    cur = true;
+    try { PRINT_SEM = true; fn(); } finally { PRINT_SEM = false; }
+  });
+  var PRINT_SEM = false;
+  window.addEventListener('afterprint', function () { document.body.classList.remove('imprimindo'); var s = document.getElementById('print-page'); if (s) s.remove(); });
   lig('ctrl-print', function () {
     imprimir({ titulo: 'Controle Financeiro', sub: filtros([['Mês', 'f-mes'], ['Natureza', 'f-nat'], ['Categoria', 'f-cat'], ['Pago', 'f-pago'], ['Ordem', 'f-ordem'], ['Busca', 'busca-ctrl']]), blocos: [bloco('#ind'), bloco('#venc'), bloco('#tb-ctrl')] });
   });
